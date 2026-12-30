@@ -1365,3 +1365,41 @@ museReply = function(raw)
 	end
 	return replyV1(raw)
 end
+
+-- ===== AIMLOCK discreto (sem controlar camera) =====
+local aimBtn = Instance.new("TextButton", frame)
+aimBtn.Size = UDim2.fromOffset(86, 30)
+aimBtn.Position = UDim2.new(1, -98, 0, 80)
+aimBtn.BackgroundColor3 = Color3.fromRGB(160, 90, 20)
+aimBtn.Text = "AIMLOCK"
+aimBtn.Font = Enum.Font.GothamBold
+aimBtn.TextSize = 12
+aimBtn.TextColor3 = TEXT
+aimBtn.ZIndex = 15
+corner(aimBtn, 9)
+addClickAnim(aimBtn)
+local aimOn = false
+aimBtn.MouseButton1Click:Connect(function()
+	aimOn = not aimOn
+	aimBtn.BackgroundColor3 = aimOn and Color3.fromRGB(0, 170, 95) or Color3.fromRGB(160, 90, 20)
+	aimBtn.Text = aimOn and "AIM: ON" or "AIMLOCK"
+	if aimOn and not lockOn then setLock(true) end
+end)
+-- mira suave: gira o boneco pro alvo com forca extra, camera livre
+RunService.RenderStepped:Connect(function(dt)
+	if not aimOn or not lockOn or not targetRoot then return end
+	local char, myRoot, myHum = myParts()
+	if not myRoot or not myHum then return end
+	local speed = Vector3.new(myRoot.AssemblyLinearVelocity.X, 0, myRoot.AssemblyLinearVelocity.Z).Magnitude
+	if speed > 42 then return end -- dash livre
+	local d = targetRoot.Position - myRoot.Position
+	local desired = math.atan2(-d.X, -d.Z)
+	local look = myRoot.CFrame.LookVector
+	local current = math.atan2(-look.X, -look.Z)
+	local diff = (desired - current + math.pi) % (math.pi * 2) - math.pi
+	-- suave e limitado: parece mira manual, nao trava de uma vez
+	local step = math.clamp(diff, -2.8 * dt, 2.8 * dt)
+	local savedVel = myRoot.AssemblyLinearVelocity
+	myRoot.CFrame = CFrame.new(myRoot.Position) * CFrame.Angles(0, current + step, 0)
+	myRoot.AssemblyLinearVelocity = savedVel
+end)
