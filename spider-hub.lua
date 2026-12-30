@@ -921,3 +921,222 @@ end)
 chatClose.MouseButton1Click:Connect(function()
 	chatFrame.Visible = false
 end)
+
+-- ===== IA CRIADORA DE SCRIPTS (analisa o jogo ao vivo) =====
+local lastGenerated = nil
+local copyBtn = Instance.new("TextButton", chatFrame)
+copyBtn.Size = UDim2.new(1, -20, 0, 40)
+copyBtn.Position = UDim2.new(0, 10, 1, -104)
+copyBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 200)
+copyBtn.Text = "COPIAR SCRIPT GERADO"
+copyBtn.Font = Enum.Font.GothamBold
+copyBtn.TextSize = 14
+copyBtn.TextColor3 = TEXT
+copyBtn.Visible = false
+copyBtn.ZIndex = 42
+corner(copyBtn, 10)
+addClickAnim(copyBtn)
+copyBtn.MouseButton1Click:Connect(function()
+	if lastGenerated and setclipboard then
+		pcall(setclipboard, lastGenerated)
+		copyBtn.Text = "COPIADO!"
+		task.wait(1.5)
+		copyBtn.Text = "COPIAR SCRIPT GERADO"
+	end
+end)
+chatLog.Size = UDim2.new(1, -20, 1, -158)
+
+local function scanGame()
+	local info = {remotes = {}, buttons = {}, attrs = {}, npcs = {}, place = game.PlaceId}
+	local rs = game:GetService("ReplicatedStorage")
+	for _, obj in ipairs(rs:GetDescendants()) do
+		if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+			table.insert(info.remotes, obj:GetFullName())
+			if #info.remotes >= 40 then break end
+		end
+	end
+	local pg = player:FindFirstChild("PlayerGui")
+	if pg then
+		for _, obj in ipairs(pg:GetDescendants()) do
+			if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+				table.insert(info.buttons, obj:GetFullName())
+				if #info.buttons >= 40 then break end
+			end
+		end
+	end
+	local char = player.Character
+	if char then
+		for name, value in pairs(char:GetAttributes()) do
+			table.insert(info.attrs, name .. "=" .. tostring(value))
+		end
+	end
+	for _, obj in ipairs(workspace:GetChildren()) do
+		if obj:IsA("Model") and obj:FindFirstChildOfClass("Humanoid") and not Players:GetPlayerFromCharacter(obj) then
+			table.insert(info.npcs, obj.Name)
+		end
+	end
+	local dummies = workspace:FindFirstChild("Dummies")
+	if dummies then
+		for _, m in ipairs(dummies:GetChildren()) do
+			table.insert(info.npcs, "Dummies." .. m.Name)
+		end
+	end
+	return info
+end
+
+local function genScript(kind, info)
+	local head = "-- Script gerado pela Muse do Spider Hub\n-- Jogo PlaceId: " .. tostring(info.place)
+		.. "\n-- Remotes achados: " .. #info.remotes .. " | Botoes: " .. #info.buttons
+		.. " | NPCs: " .. table.concat(info.npcs, ", ") .. "\n"
+		.. "local Players = game:GetService('Players')\nlocal player = Players.LocalPlayer\n"
+	if kind == "esp" then
+		return head .. [[
+local function esp(model, cor)
+	if model:FindFirstChild("MuseESP") then return end
+	local h = Instance.new("Highlight")
+	h.Name = "MuseESP"
+	h.FillColor = cor
+	h.FillTransparency = 0.5
+	h.OutlineColor = Color3.fromRGB(255,255,255)
+	h.Parent = model
+end
+while true do
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player and p.Character then esp(p.Character, Color3.fromRGB(255,60,60)) end
+	end
+	task.wait(1)
+end]]
+	elseif kind == "fly" then
+		return head .. [[
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local ligado, vel = true, 50
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+local btn = Instance.new("TextButton", gui)
+btn.Size = UDim2.fromOffset(110, 44)
+btn.Position = UDim2.new(1, -130, 0.5, 0)
+btn.Text = "FLY: ON"
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 15
+btn.BackgroundColor3 = Color3.fromRGB(0,170,95)
+btn.TextColor3 = Color3.fromRGB(255,255,255)
+Instance.new("UICorner", btn)
+btn.MouseButton1Click:Connect(function()
+	ligado = not ligado
+	btn.Text = ligado and "FLY: ON" or "FLY: OFF"
+end)
+RunService.RenderStepped:Connect(function()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not hum then return end
+	if ligado then
+		hum.PlatformStand = true
+		local cam = workspace.CurrentCamera
+		local dir = hum.MoveDirection
+		local subir = UIS:IsKeyDown(Enum.KeyCode.Space) and 1 or 0
+		root.AssemblyLinearVelocity = cam.CFrame:VectorToWorldSpace(Vector3.new(dir.X, subir, dir.Z)) * vel
+	else
+		hum.PlatformStand = false
+	end
+end)]]
+	elseif kind == "velocidade" then
+		return head .. [[
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+local btn = Instance.new("TextButton", gui)
+btn.Size = UDim2.fromOffset(130, 44)
+btn.Position = UDim2.new(1, -150, 0.5, 0)
+btn.Text = "SPEED: OFF"
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 15
+btn.BackgroundColor3 = Color3.fromRGB(200,30,45)
+btn.TextColor3 = Color3.fromRGB(255,255,255)
+Instance.new("UICorner", btn)
+local ligado = false
+btn.MouseButton1Click:Connect(function()
+	ligado = not ligado
+	btn.Text = ligado and "SPEED: ON" or "SPEED: OFF"
+	btn.BackgroundColor3 = ligado and Color3.fromRGB(0,170,95) or Color3.fromRGB(200,30,45)
+end)
+while true do
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.WalkSpeed = ligado and 50 or 16 end
+	task.wait(0.2)
+end]]
+	elseif kind == "lockon" then
+		return head .. [[
+local RunService = game:GetService("RunService")
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+local btn = Instance.new("TextButton", gui)
+btn.Size = UDim2.fromOffset(130, 44)
+btn.Position = UDim2.new(1, -150, 0.5, 0)
+btn.Text = "LOCK: OFF"
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 15
+btn.BackgroundColor3 = Color3.fromRGB(200,30,45)
+btn.TextColor3 = Color3.fromRGB(255,255,255)
+Instance.new("UICorner", btn)
+local ligado, alvo = false, nil
+btn.MouseButton1Click:Connect(function()
+	ligado = not ligado
+	alvo = nil
+	btn.Text = ligado and "LOCK: ON" or "LOCK: OFF"
+	btn.BackgroundColor3 = ligado and Color3.fromRGB(0,170,95) or Color3.fromRGB(200,30,45)
+	if not ligado then workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end
+end)
+RunService.RenderStepped:Connect(function()
+	if not ligado then return end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	if not alvo or not alvo.Parent then
+		local melhor, dist = nil, 150
+		for _, p in ipairs(Players:GetPlayers()) do
+			local r = p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+			if r then
+				local d = (r.Position - root.Position).Magnitude
+				if d < dist then melhor, dist = r, d end
+			end
+		end
+		alvo = melhor
+	end
+	if alvo then
+		local cam = workspace.CurrentCamera
+		cam.CameraType = Enum.CameraType.Scriptable
+		local pos = root.Position - (alvo.Position - root.Position).Unit * 12 + Vector3.new(0, 5, 0)
+		cam.CFrame = CFrame.lookAt(pos, alvo.Position)
+		root.CFrame = CFrame.lookAt(root.Position, Vector3.new(alvo.Position.X, root.Position.Y, alvo.Position.Z))
+	end
+end)]]
+	else
+		local lines = {head, "-- ANALISE DO JOGO", "print('PlaceId', game.PlaceId)"}
+		for _, r in ipairs(info.remotes) do table.insert(lines, "print('Remote:', '" .. r .. "')") end
+		for _, b in ipairs(info.buttons) do table.insert(lines, "print('Botao:', '" .. b .. "')") end
+		for _, a in ipairs(info.attrs) do table.insert(lines, "print('Atributo:', '" .. a .. "')") end
+		return table.concat(lines, "\n")
+	end
+end
+
+local oldReply = museReply
+museReply = function(raw)
+	local t = norm(raw)
+	if t:find("cria") or t:find("gera") or t:find("faz um script") or t:find("analisa") then
+		local kind = nil
+		if t:find("esp") or t:find("ver jogador") or t:find("highlight") then kind = "esp"
+		elseif t:find("fly") or t:find("voar") then kind = "fly"
+		elseif t:find("velocidade") or t:find("speed") or t:find("correr") then kind = "velocidade"
+		elseif t:find("lock") or t:find("trava") then kind = "lockon"
+		elseif t:find("analisa") or t:find("analise") then kind = "analise" end
+		if kind then
+			local info = scanGame()
+			lastGenerated = genScript(kind, info)
+			copyBtn.Visible = true
+			return "Analisei o jogo: " .. #info.remotes .. " remotes, " .. #info.buttons
+				.. " botoes, NPCs: " .. (#info.npcs > 0 and table.concat(info.npcs, ", ") or "nenhum")
+				.. ". Script de " .. kind .. " pronto com " .. #lastGenerated
+				.. " caracteres. Toca COPIAR SCRIPT GERADO e cola no executor."
+		end
+		return "Crio script de: esp, fly, velocidade, lockon ou analise do jogo. Fala tipo 'cria script de esp'."
+	end
+	return oldReply(raw)
+end
