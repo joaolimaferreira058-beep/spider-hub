@@ -394,7 +394,7 @@ local function setLock(state, entry)
 		else
 			local look = camera.CFrame.LookVector
 			camYaw = math.atan2(-look.X, -look.Z)
-			camera.CameraType = Enum.CameraType.Scriptable
+			camera.CameraType = Enum.CameraType.Custom
 		end
 	else
 		setTarget(nil)
@@ -605,7 +605,7 @@ RunService:BindToRenderStep("SpiderLockOn", Enum.RenderPriority.Last.Value, func
 	end
 	if camera.CameraType ~= Enum.CameraType.Scriptable then
 		-- acabou o dash: retoma mirando no alvo
-		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CameraType = Enum.CameraType.Custom
 		if targetRoot then
 			local d = targetRoot.Position - myRoot.Position
 			camYaw = math.atan2(-d.X, -d.Z)
@@ -636,8 +636,7 @@ RunService:BindToRenderStep("SpiderLockOn", Enum.RenderPriority.Last.Value, func
 	params.FilterDescendantsInstances = {char, target}
 	local hit = workspace:Raycast(headPos, camPos - headPos, params)
 	if hit then camPos = hit.Position + hit.Normal * 0.5 end
-	local aimY = math.clamp(tPos.Y + 1.5, myRoot.Position.Y - 1, myRoot.Position.Y + 6)
-	camera.CFrame = CFrame.lookAt(camPos, Vector3.new(tPos.X, aimY, tPos.Z))
+	-- camera livre do jogo: nao mexe no CFrame (evita HUD sumir)
 	myHum.AutoRotate = false
 	local myVel = myRoot.AssemblyLinearVelocity
 	if myHum.WalkSpeed > 0 then
