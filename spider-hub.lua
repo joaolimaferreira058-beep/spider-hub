@@ -625,26 +625,34 @@ task.spawn(function()
 	while true do
 		task.wait(antiLag and 0.4 or 0.2)
 		if hitboxOn then
+			local chars = {}
 			for _, other in ipairs(Players:GetPlayers()) do
-				if other ~= player and other.Character then
-					local hrp = other.Character:FindFirstChild("HumanoidRootPart")
-					local hum = other.Character:FindFirstChildOfClass("Humanoid")
-					if hrp and hum and hum.Health > 0 and applied[hrp] ~= hitboxSize then
-						if not original[hrp] then
-							original[hrp] = {Size = hrp.Size, Transparency = hrp.Transparency, CanCollide = hrp.CanCollide, Color = hrp.Color}
-						end
-						hrp.Size = Vector3.new(hitboxSize, hitboxSize, hitboxSize)
-						hrp.Transparency, hrp.CanCollide = 0.88, false
-						hrp.Material = Enum.Material.Neon
-						if not hitboxHighlights[other.Character] then
-							local hl = Instance.new("Highlight", other.Character)
-							hl.FillTransparency = 0.92
-							hl.OutlineTransparency = 0
-							hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-							hitboxHighlights[other.Character] = hl
-						end
-						applied[hrp] = hitboxSize
+				if other ~= player and other.Character then table.insert(chars, other.Character) end
+			end
+			local dummies = workspace:FindFirstChild("Dummies")
+			if dummies then
+				for _, model in ipairs(dummies:GetChildren()) do
+					if model:IsA("Model") then table.insert(chars, model) end
+				end
+			end
+			for _, char in ipairs(chars) do
+				local hrp = char:FindFirstChild("HumanoidRootPart")
+				local hum = char:FindFirstChildOfClass("Humanoid")
+				if hrp and hum and hum.Health > 0 and not char:GetAttribute("Down") and applied[hrp] ~= hitboxSize then
+					if not original[hrp] then
+						original[hrp] = {Size = hrp.Size, Transparency = hrp.Transparency, CanCollide = hrp.CanCollide, Color = hrp.Color}
 					end
+					hrp.Size = Vector3.new(hitboxSize, hitboxSize, hitboxSize)
+					hrp.Transparency, hrp.CanCollide = 0.88, false
+					hrp.Material = Enum.Material.Neon
+					if not hitboxHighlights[char] then
+						local hl = Instance.new("Highlight", char)
+						hl.FillTransparency = 0.92
+						hl.OutlineTransparency = 0
+						hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+						hitboxHighlights[char] = hl
+					end
+					applied[hrp] = hitboxSize
 				end
 			end
 		end
@@ -681,10 +689,14 @@ local function getTargets()
 			end
 		end
 	end
-	table.sort(list, function(a, b)
-		if math.abs(a.aim - b.aim) > 0.15 then return a.aim > b.aim end
-		return a.dist < b.dist
-	end)
+	local function score(e)
+		local sc = e.aim * 60 - e.dist
+		if (e.model:GetAttribute("StunUntil") or 0) > os.time() or e.model:GetAttribute("Dizzy") then sc = sc + 35 end
+		if e.model:GetAttribute("UltOn") then sc = sc - 25 end
+		if e.hum.Health < 30 then sc = sc + 15 end
+		return sc
+	end
+	table.sort(list, function(a, b) return score(a) > score(b) end)
 	return list
 end
 
@@ -878,10 +890,22 @@ local function angleLerp(a, b, t)
 	return a + diff * t
 end
 
+local cachedPing, pingAt = 120, 0
+local function currentPing()
+	if tick() - pingAt < 2 then return cachedPing end
+	pingAt = tick()
+	local guiRoot = player:FindFirstChild("PlayerGui")
+	local stats = guiRoot and guiRoot:FindFirstChild("CBG_NetStats")
+	local pingLabel = stats and stats:FindFirstChild("Stats") and stats.Stats:FindFirstChild("Ping")
+	local n = pingLabel and tonumber(tostring(pingLabel.Text):match("%d+"))
+	if n then cachedPing = n end
+	return cachedPing
+end
 local function predictedTargetPos()
 	local vel = targetRoot.AssemblyLinearVelocity
-	local predict = Vector3.new(vel.X, 0, vel.Z) * 0.12
-	if predict.Magnitude > 4 then predict = predict.Unit * 4 end
+	local lead = math.clamp(currentPing() / 1000 * 0.6, 0.08, 0.35)
+	local predict = Vector3.new(vel.X, 0, vel.Z) * lead
+	if predict.Magnitude > 6 then predict = predict.Unit * 6 end
 	return targetRoot.Position + predict
 end
 
@@ -897,6 +921,7 @@ RunService:BindToRenderStep("LockOnCB", Enum.RenderPriority.Last.Value, function
 		camera.CameraType = Enum.CameraType.Scriptable
 	end
 	if not targetRoot or not targetRoot.Parent or not targetHum or targetHum.Health <= 0
+		or (target and target:GetAttribute("Down"))
 		or (targetRoot.Position - myRoot.Position).Magnitude > lockRange + 20 then
 		setTarget(getTargets()[1])
 		if not target then setLock(false) end
@@ -950,8 +975,14 @@ task.spawn(function()
 			for hrp in pairs(original) do
 				if hrp.Parent then hrp.Color = rgb end
 			end
-			for _, hl in pairs(hitboxHighlights) do
-				if hl.Parent then hl.OutlineColor, hl.FillColor = rgb, rgb end
+			for char, hl in pairs(hitboxHighlights) do
+				if hl.Parent then
+					local c = rgb
+					if char:GetAttribute("UltOn") then c = Color3.fromRGB(255, 40, 40)
+					elseif char:GetAttribute("Blocking") then c = Color3.fromRGB(60, 140, 255)
+					elseif (char:GetAttribute("StunUntil") or 0) > os.time() or char:GetAttribute("Dizzy") then c = Color3.fromRGB(255, 210, 40) end
+					hl.OutlineColor, hl.FillColor = c, c
+				end
 			end
 		end
 	end
