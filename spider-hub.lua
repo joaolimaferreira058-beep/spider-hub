@@ -1403,3 +1403,26 @@ RunService.RenderStepped:Connect(function(dt)
 	myRoot.CFrame = CFrame.new(myRoot.Position) * CFrame.Angles(0, current + step, 0)
 	myRoot.AssemblyLinearVelocity = savedVel
 end)
+
+-- ===== AIMBOT de volta, IA removida do topo =====
+chatBtn.Visible = false
+chatFrame.Visible = false
+aimBtn.Text = "AIMBOT"
+aimBtn.MouseButton1Click:Connect(function()
+	-- aimbot forte: camera mira direto no alvo
+	task.spawn(function()
+		while aimOn do
+			if lockOn and targetRoot then
+				local cam = workspace.CurrentCamera
+				cam.CameraType = Enum.CameraType.Scriptable
+				local _, myRoot = myParts()
+				if myRoot then
+					local pos = myRoot.Position - (targetRoot.Position - myRoot.Position).Unit * 12 + Vector3.new(0, 5, 0)
+					cam.CFrame = CFrame.lookAt(pos, targetRoot.Position + Vector3.new(0, 1.5, 0))
+				end
+			end
+			task.wait()
+		end
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+	end)
+end)
