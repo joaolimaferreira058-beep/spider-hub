@@ -249,8 +249,8 @@ downBtn.Text = ""
 downBtn.AutoButtonColor = false
 downBtn.ZIndex = 12
 corner(downBtn, 12)
-label(downBtn, "AUTO DOWN", UDim2.fromOffset(220, 24), UDim2.fromOffset(16, 4), Enum.Font.GothamBold, 17, TEXT)
-label(downBtn, "3 socos + pulo + soco no ar no alvo travado", UDim2.fromOffset(320, 18), UDim2.fromOffset(16, 27), Enum.Font.Gotham, 11, TEXT)
+local downTitle = label(downBtn, "AUTO DOWNSLAM: OFF", UDim2.fromOffset(280, 24), UDim2.fromOffset(16, 4), Enum.Font.GothamBold, 17, TEXT)
+label(downBtn, "Bate 3x no alvo que ele pula e derruba sozinho", UDim2.fromOffset(340, 18), UDim2.fromOffset(16, 27), Enum.Font.Gotham, 11, TEXT)
 addClickAnim(downBtn)
 
 local statusLabel = label(frame, "Alvo: nenhum", UDim2.new(1, -24, 0, 22), UDim2.fromOffset(14, 180), Enum.Font.GothamBold, 13, MUTED)
@@ -674,26 +674,12 @@ local function touchBtn(name)
 	local touch = guiRoot and guiRoot:FindFirstChild("CBG_Touch")
 	return touch and touch:FindFirstChild(name)
 end
-local downBusy = false
-downBtn.MouseButton1Click:Connect(function()
+local downBusy, autoDown = false, false
+local function doDownslam()
 	if downBusy then return end
-	if not lockOn or not target or not targetRoot then
-		statusLabel.Text = "AUTO DOWN: trava num alvo primeiro"
-		return
-	end
-	local _, myRoot = myParts()
-	if myRoot and (targetRoot.Position - myRoot.Position).Magnitude > 14 then
-		statusLabel.Text = "AUTO DOWN: chega mais perto do alvo"
-		return
-	end
 	downBusy = true
 	task.spawn(function()
 		local punch = touchBtn("PUNCH")
-		for _ = 1, 3 do
-			tapGui(punch)
-			task.wait(0.42)
-		end
-		-- pulo
 		local guiRoot = player:FindFirstChild("PlayerGui")
 		local jump = guiRoot and guiRoot:FindFirstChild("TouchGui")
 			and guiRoot.TouchGui:FindFirstChild("TouchControlFrame")
@@ -706,8 +692,44 @@ downBtn.MouseButton1Click:Connect(function()
 		end
 		task.wait(0.22)
 		tapGui(punch)
+		task.wait(0.6)
 		downBusy = false
 	end)
+end
+downBtn.MouseButton1Click:Connect(function()
+	autoDown = not autoDown
+	downTitle.Text = autoDown and "AUTO DOWNSLAM: ON" or "AUTO DOWNSLAM: OFF"
+	downBtn.BackgroundColor3 = autoDown and Color3.fromRGB(0, 170, 95) or RED
+end)
+-- Conta socos que acertam o alvo travado; no 3o, pula e derruba
+task.spawn(function()
+	local hits, lastHp, lastHitAt, watched = 0, nil, 0, nil
+	while true do
+		task.wait(0.05)
+		if autoDown and lockOn and target and targetHum and targetRoot then
+			if watched ~= target then
+				watched, hits, lastHp = target, 0, targetHum.Health
+			end
+			local hp = targetHum.Health
+			if lastHp and hp < lastHp then
+				local _, myRoot = myParts()
+				local dist = myRoot and (targetRoot.Position - myRoot.Position).Magnitude or 99
+				-- so conta se foi voce que bateu e esta perto (soco, nao skill de longe)
+				if target:GetAttribute("LastHitBy") == player.UserId and dist < 14 then
+					if tick() - lastHitAt > 1.6 then hits = 0 end
+					hits = hits + 1
+					lastHitAt = tick()
+					if hits >= 3 then
+						hits = 0
+						doDownslam()
+					end
+				end
+			end
+			lastHp = hp
+		else
+			watched, hits, lastHp = nil, 0, nil
+		end
+	end
 end)
 
 print("[SPIDER] lock-on pronto")
