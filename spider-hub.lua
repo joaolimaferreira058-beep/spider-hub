@@ -254,7 +254,7 @@ corner(listBox, 10)
 local lbStroke = Instance.new("UIStroke", listBox)
 lbStroke.Color = Color3.fromRGB(30, 70, 50)
 lbStroke.Thickness = 1
-label(listBox, "JOGADORES - toca pra travar nele", UDim2.fromOffset(300, 18), UDim2.fromOffset(12, 6), Enum.Font.GothamBold, 10, MUTED)
+label(listBox, "JOGADORES E DUMMIES - toca pra travar so nele", UDim2.fromOffset(300, 18), UDim2.fromOffset(12, 6), Enum.Font.GothamBold, 10, MUTED)
 local playerList = Instance.new("ScrollingFrame", listBox)
 playerList.Size = UDim2.new(1, -16, 1, -34)
 playerList.Position = UDim2.fromOffset(8, 28)
@@ -470,6 +470,47 @@ local function refreshList()
 			end)
 		end
 	end
+	local dummies = workspace:FindFirstChild("Dummies")
+	if dummies then
+		for _, model in ipairs(dummies:GetChildren()) do
+			if model:IsA("Model") and model:FindFirstChildOfClass("Humanoid") then
+				order = order + 1
+				local isTarget = lockOn and target == model
+				local b = Instance.new("TextButton", playerList)
+				b.Size = UDim2.new(1, -6, 0, 46)
+				b.BackgroundColor3 = isTarget and Color3.fromRGB(90, 18, 28) or Color3.fromRGB(24, 34, 52)
+				b.BackgroundTransparency = 0.1
+				b.Text = ""
+				b.AutoButtonColor = false
+				b.LayoutOrder = order
+				b.ZIndex = 13
+				corner(b, 10)
+				local bst = Instance.new("UIStroke", b)
+				bst.Color = isTarget and RED or Color3.fromRGB(50, 80, 120)
+				bst.Thickness = isTarget and 2 or 1
+				local icon = label(b, "D", UDim2.fromOffset(36, 36), UDim2.fromOffset(5, 5), Enum.Font.GothamBold, 18, ACCENT, Enum.TextXAlignment.Center)
+				icon.ZIndex = 14
+				local nameLabel = label(b, (isTarget and "> " or "") .. model.Name, UDim2.fromOffset(220, 20), UDim2.fromOffset(48, 4), Enum.Font.GothamBold, 13, TEXT)
+				nameLabel.ZIndex = 14
+				local sub = label(b, "dummy de treino", UDim2.fromOffset(220, 16), UDim2.fromOffset(48, 24), Enum.Font.Gotham, 10, MUTED)
+				sub.ZIndex = 14
+				local _, myRoot = myParts()
+				local root = model:FindFirstChild("HumanoidRootPart")
+				local dist = (myRoot and root) and math.floor((root.Position - myRoot.Position).Magnitude) or 0
+				local distLabel = label(b, dist .. " studs", UDim2.fromOffset(80, 20), UDim2.new(1, -88, 0, 4), Enum.Font.GothamBold, 12, isTarget and RED or ACCENT, Enum.TextXAlignment.Right)
+				distLabel.ZIndex = 14
+				addClickAnim(b)
+				b.MouseButton1Click:Connect(function()
+					local r = model:FindFirstChild("HumanoidRootPart")
+					local h = model:FindFirstChildOfClass("Humanoid")
+					if r and h then
+						setLock(true, {model = model, root = r, hum = h, dist = dist, aim = 1})
+						refreshList()
+					end
+				end)
+			end
+		end
+	end
 	playerList.CanvasSize = UDim2.new(0, 0, 0, order * 51)
 end
 Players.PlayerAdded:Connect(refreshList)
@@ -488,18 +529,7 @@ local function watchHealth(char)
 	if not hum then return end
 	lastHealth = hum.Health
 	hum.HealthChanged:Connect(function(hp)
-		if hp < lastHealth and lockOn then
-			local attackerId = char:GetAttribute("LastHitBy")
-			local attacker = attackerId and Players:GetPlayerByUserId(attackerId)
-			if attacker and attacker ~= player then
-				local e = entryForPlayer(attacker)
-				if e and target ~= e.model and tick() - lastSwitch > 1 then
-					lastSwitch = tick()
-					setTarget(e)
-					refreshList()
-				end
-			end
-		end
+		-- alvo fixo: nao troca nem pra quem te atacou
 		lastHealth = hp
 	end)
 end
@@ -546,11 +576,9 @@ RunService:BindToRenderStep("SpiderLockOn", Enum.RenderPriority.Last.Value, func
 	if camera.CameraType ~= Enum.CameraType.Scriptable then
 		camera.CameraType = Enum.CameraType.Scriptable
 	end
-	if not targetRoot or not targetRoot.Parent or not targetHum or targetHum.Health <= 0
-		or (target and target:GetAttribute("Down"))
-		or (targetRoot.Position - myRoot.Position).Magnitude > RANGE + 20 then
-		setTarget(getTargets()[1])
-		if not target then setLock(false) end
+	if not targetRoot or not targetRoot.Parent or not targetHum or targetHum.Health <= 0 then
+		-- alvo fixo: morreu/sumiu, desliga em vez de pular pra outra pessoa
+		setLock(false)
 		return
 	end
 	local tPos = predictedPos()
