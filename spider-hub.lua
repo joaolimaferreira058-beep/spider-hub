@@ -6,10 +6,11 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
+local VIM = game:GetService("VirtualInputManager")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
-local hitboxOn, lockOn, antiLag = false, false, false
+local hitboxOn, lockOn, antiLag, autoCombo = false, false, false, false
 local hitboxSize, lockRange = 10, 80
 local original, applied = {}, {}
 local target, targetRoot, targetHum, highlight
@@ -302,7 +303,8 @@ local function tabButton(text, y)
 end
 local hitboxTab = tabButton("HITBOX", 30)
 local lockTab = tabButton("LOCK-ON", 76)
-local configTab = tabButton("CONFIG", 122)
+local comboTab = tabButton("COMBO", 122)
+local configTab = tabButton("CONFIG", 168)
 label(sidebar, "SPIDER HUB", UDim2.new(1, -16, 0, 18), UDim2.fromOffset(8, 280), Enum.Font.GothamBold, 10, MUTED, Enum.TextXAlignment.Center)
 label(sidebar, "hitbox + lock-on", UDim2.new(1, -16, 0, 16), UDim2.fromOffset(8, 296), Enum.Font.Gotham, 9, MUTED, Enum.TextXAlignment.Center)
 
@@ -315,8 +317,9 @@ local function page()
 	p.ZIndex = 11
 	return p
 end
-local hitboxPage, lockPage, configPage = page(), page(), page()
+local hitboxPage, lockPage, comboPage, configPage = page(), page(), page(), page()
 lockPage.Visible = false
+comboPage.Visible = false
 configPage.Visible = false
 
 local function toggleRow(parent, title, desc, y)
@@ -400,6 +403,18 @@ playerList.ZIndex = 12
 local listLayout = Instance.new("UIListLayout", playerList)
 listLayout.Padding = UDim.new(0, 5)
 listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- Aba COMBO
+local comboBtn = toggleRow(comboPage, "AUTO COMBO", "Detecta o estilo e executa a sequencia no alvo do lock-on.", 0)
+local comboStyleBox = panel(comboPage, UDim2.new(1, 0, 0, 74), UDim2.fromOffset(0, 84))
+label(comboStyleBox, "ESTILO DETECTADO", UDim2.fromOffset(220, 20), UDim2.fromOffset(14, 8), Enum.Font.GothamBold, 11, MUTED)
+local comboStyleLabel = label(comboStyleBox, "detectando...", UDim2.fromOffset(300, 28), UDim2.fromOffset(14, 28), Enum.Font.GothamBold, 22, ACCENT)
+local comboSeqBox = panel(comboPage, UDim2.new(1, 0, 0, 96), UDim2.fromOffset(0, 168))
+label(comboSeqBox, "SEQUENCIA", UDim2.fromOffset(220, 20), UDim2.fromOffset(14, 8), Enum.Font.GothamBold, 11, MUTED)
+local comboSeqLabel = label(comboSeqBox, "-", UDim2.new(1, -28, 0, 56), UDim2.fromOffset(14, 32), Enum.Font.Gotham, 13, TEXT)
+comboSeqLabel.TextWrapped = true
+comboSeqLabel.TextYAlignment = Enum.TextYAlignment.Top
+local comboStatus = label(comboPage, "Status: desligado", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(4, 274), Enum.Font.GothamBold, 12, MUTED)
 
 -- Aba CONFIG: presets nomeados + auto load
 local configBox = panel(configPage, UDim2.new(1, 0, 0, 96), UDim2.fromOffset(0, 0))
@@ -496,8 +511,9 @@ local function showTab(which)
 	local isHitbox = which == "hitbox"
 	hitboxPage.Visible = which == "hitbox"
 	lockPage.Visible = which == "lock"
+	comboPage.Visible = which == "combo"
 	configPage.Visible = which == "config"
-	for tab, name in pairs({[hitboxTab] = "hitbox", [lockTab] = "lock", [configTab] = "config"}) do
+	for tab, name in pairs({[hitboxTab] = "hitbox", [lockTab] = "lock", [comboTab] = "combo", [configTab] = "config"}) do
 		local active = which == name
 		tab.BackgroundColor3 = active and RED or PANEL
 		tab.TextColor3 = active and TEXT or MUTED
@@ -505,6 +521,7 @@ local function showTab(which)
 end
 hitboxTab.MouseButton1Click:Connect(function() showTab("hitbox") end)
 lockTab.MouseButton1Click:Connect(function() showTab("lock") end)
+comboTab.MouseButton1Click:Connect(function() showTab("combo") end)
 configTab.MouseButton1Click:Connect(function() showTab("config") end)
 showTab("hitbox")
 
@@ -903,6 +920,127 @@ task.spawn(function()
 end)
 
 
+-- AUTO COMBO (estilos desbloqueados, sequencias do video de gameplay)
+local COMBOS = {
+	Pawn = {range = 8, seq = {"M1","M1","M1",2,"M1",1,"M1","M1",4,3},
+		desc = "M1 x3 > Diagonal Strike > M1 > Advance > M1 x2 > En Passant > Alien Gambit"},
+	Knight = {range = 9, seq = {1,"M1","M1","M1",2,"M1",3,4},
+		desc = "Outpost > M1 x3 > Hoof Strike > M1 > Knight's Leap > Fork"},
+	Bishop = {range = 13, seq = {2,1,"M1","M1","M1",3,4},
+		desc = "Light Lance > Diagonal > M1 x3 > Fianchetto > Bishop Pair"},
+	Rook = {range = 9, seq = {1,"M1","M1","M1",3,4},
+		desc = "Battering Ram > M1 x3 > Tower Drop > Open File (Wall fora, e defensiva)"},
+	Queen = {range = 10, seq = {4,"M1","M1","M1",1,2,3},
+		desc = "Gilded Cage > M1 x3 > Queen's Move > Eightfold Star > Queen's Gambit"},
+}
+local STYLE_MARKERS = {
+	Pawn = {"Advance", "Diagonal Strike", "Alien Gambit", "En Passant"},
+	Knight = {"Outpost", "Hoof Strike", "Fork"},
+	Bishop = {"Light Lance", "Fianchetto", "Bishop Pair"},
+	Rook = {"Battering Ram", "Tower Drop", "Open File"},
+	Queen = {"Gilded Cage", "Queen's Gambit"},
+}
+local function detectStyle()
+	local guiRoot = player:FindFirstChild("PlayerGui")
+	if not guiRoot then return nil end
+	local found = {}
+	for _, obj in ipairs(guiRoot:GetDescendants()) do
+		if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+			local t = obj.Text
+			if t and t ~= "" then
+				for style, markers in pairs(STYLE_MARKERS) do
+					for _, m in ipairs(markers) do
+						if t:find(m, 1, true) then found[style] = (found[style] or 0) + 1 end
+					end
+				end
+			end
+		end
+	end
+	local best, bestN = nil, 0
+	for style, n in pairs(found) do
+		if n > bestN then best, bestN = style, n end
+	end
+	return best
+end
+local KEY = {[1] = Enum.KeyCode.One, [2] = Enum.KeyCode.Two, [3] = Enum.KeyCode.Three, [4] = Enum.KeyCode.Four}
+local function pressKey(code)
+	pcall(function()
+		VIM:SendKeyEvent(true, code, false, game)
+		task.wait(0.05)
+		VIM:SendKeyEvent(false, code, false, game)
+	end)
+end
+local function clickM1()
+	pcall(function()
+		local vp = camera.ViewportSize
+		VIM:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, true, game, 0)
+		task.wait(0.05)
+		VIM:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, false, game, 0)
+	end)
+end
+local function targetDown()
+	if not target then return true end
+	if target:GetAttribute("Slammed") or target:GetAttribute("Dizzy") then return true end
+	return not targetHum or targetHum.Health <= 0
+end
+local function approach(range)
+	local char, myRoot, myHum = myParts()
+	if not myRoot or not targetRoot or not myHum then return false end
+	local dist = (targetRoot.Position - myRoot.Position).Magnitude
+	if dist <= range then return true end
+	if dist > range + 14 then pressKey(Enum.KeyCode.Q) task.wait(0.35) end
+	local t0 = tick()
+	while autoCombo and targetRoot and tick() - t0 < 2.5 do
+		local _, root2, hum2 = myParts()
+		if not root2 or not hum2 then return false end
+		if (targetRoot.Position - root2.Position).Magnitude <= range then return true end
+		hum2:MoveTo(targetRoot.Position)
+		task.wait(0.15)
+	end
+	local _, root3 = myParts()
+	return root3 and targetRoot and (targetRoot.Position - root3.Position).Magnitude <= range + 4
+end
+comboBtn.MouseButton1Click:Connect(function()
+	autoCombo = not autoCombo
+	setPill(comboBtn, autoCombo)
+	comboStatus.Text = autoCombo and "Status: ligado" or "Status: desligado"
+end)
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local style = detectStyle()
+		comboStyleLabel.Text = style or "nenhum"
+		comboSeqLabel.Text = style and COMBOS[style].desc or "Entra numa partida com Pawn, Knight, Bishop, Rook ou Queen."
+		if autoCombo and style then
+			if not lockOn or not target then
+				local entry = getTargets()[1]
+				if entry then setLock(true, entry) end
+			end
+			if lockOn and target and targetRoot and not targetDown() then
+				local combo = COMBOS[style]
+				comboStatus.Text = "Status: combo em " .. target.Name
+				for _, step in ipairs(combo.seq) do
+					if not autoCombo or not target or targetDown() then break end
+					-- alvo no chao: nao gasta skill, espera levantar
+					if target:GetAttribute("Slammed") then task.wait(0.6) end
+					if step == "M1" then
+						if approach(combo.range) then clickM1() end
+						task.wait(0.42)
+					else
+						if approach(combo.range + 6) then pressKey(KEY[step]) end
+						task.wait(0.85)
+					end
+				end
+				comboStatus.Text = "Status: aguardando cooldown"
+				task.wait(1.6)
+			else
+				comboStatus.Text = "Status: sem alvo no alcance"
+				task.wait(0.6)
+			end
+		end
+	end
+end)
+
 -- ANTI LAG
 local savedGraphics = nil
 local function applyAntiLag(on)
@@ -971,6 +1109,7 @@ local function currentSettings()
 		lockRange = lockRange,
 		lockAttacker = lockAttacker,
 		antiLag = antiLag,
+		autoCombo = autoCombo,
 	}
 end
 local function applySettings(cfg)
@@ -989,6 +1128,10 @@ local function applySettings(cfg)
 	end
 	if cfg.antiLag ~= nil and cfg.antiLag ~= antiLag then
 		applyAntiLag(cfg.antiLag)
+	end
+	if cfg.autoCombo ~= nil and cfg.autoCombo ~= autoCombo then
+		autoCombo = cfg.autoCombo
+		setPill(comboBtn, autoCombo)
 	end
 	if cfg.hitboxOn ~= nil and cfg.hitboxOn ~= hitboxOn then
 		hitboxOn = cfg.hitboxOn
