@@ -4,6 +4,7 @@ print("[SPIDER] lock-on carregando...")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local VIM = game:GetService("VirtualInputManager")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
@@ -136,7 +137,7 @@ end)
 
 -- Janela
 local frame = Instance.new("Frame", gui)
-frame.Size = UDim2.fromOffset(420, 392)
+frame.Size = UDim2.fromOffset(420, 448)
 frame.AnchorPoint = Vector2.new(0.5, 0.5)
 frame.Position = UDim2.fromScale(0.5, 0.5)
 frame.BackgroundColor3 = BG
@@ -183,7 +184,7 @@ end)
 local uiScale = Instance.new("UIScale", frame)
 local function fit()
 	local vp = camera.ViewportSize
-	uiScale.Scale = math.min(0.85, (vp.X - 16) / 420, (vp.Y - 16) / 392)
+	uiScale.Scale = math.min(0.85, (vp.X - 16) / 420, (vp.Y - 16) / 448)
 end
 fit()
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
@@ -239,13 +240,26 @@ pill.ZIndex = 13
 corner(pill, 17)
 addClickAnim(lockBtn)
 
-local statusLabel = label(frame, "Alvo: nenhum", UDim2.new(1, -24, 0, 22), UDim2.fromOffset(14, 124), Enum.Font.GothamBold, 13, MUTED)
-local infoLabel = label(frame, "", UDim2.new(1, -24, 0, 20), UDim2.fromOffset(14, 146), Enum.Font.Gotham, 11, MUTED)
+local downBtn = Instance.new("TextButton", frame)
+downBtn.Size = UDim2.new(1, -24, 0, 48)
+downBtn.Position = UDim2.fromOffset(12, 124)
+downBtn.BackgroundColor3 = RED
+downBtn.BackgroundTransparency = 0.08
+downBtn.Text = ""
+downBtn.AutoButtonColor = false
+downBtn.ZIndex = 12
+corner(downBtn, 12)
+label(downBtn, "AUTO DOWN", UDim2.fromOffset(220, 24), UDim2.fromOffset(16, 4), Enum.Font.GothamBold, 17, TEXT)
+label(downBtn, "3 socos + pulo + soco no ar no alvo travado", UDim2.fromOffset(320, 18), UDim2.fromOffset(16, 27), Enum.Font.Gotham, 11, TEXT)
+addClickAnim(downBtn)
+
+local statusLabel = label(frame, "Alvo: nenhum", UDim2.new(1, -24, 0, 22), UDim2.fromOffset(14, 180), Enum.Font.GothamBold, 13, MUTED)
+local infoLabel = label(frame, "", UDim2.new(1, -24, 0, 20), UDim2.fromOffset(14, 202), Enum.Font.Gotham, 11, MUTED)
 
 -- Lista de jogadores
 local listBox = Instance.new("Frame", frame)
 listBox.Size = UDim2.new(1, -24, 0, 196)
-listBox.Position = UDim2.fromOffset(12, 172)
+listBox.Position = UDim2.fromOffset(12, 228)
 listBox.BackgroundColor3 = PANEL
 listBox.BackgroundTransparency = 0.18
 listBox.BorderSizePixel = 0
@@ -641,6 +655,59 @@ task.spawn(function()
 			infoLabel.Text = "Ping: " .. currentPing() .. "ms (compensado na mira)"
 		end
 	end
+end)
+
+
+-- AUTO DOWN: 3 M1 + pulo + M1 no ar
+local function tapGui(btn)
+	if not btn then return false end
+	local pos, size = btn.AbsolutePosition, btn.AbsoluteSize
+	pcall(function()
+		VIM:SendMouseButtonEvent(pos.X + size.X / 2, pos.Y + size.Y / 2, 0, true, game, 0)
+		task.wait(0.05)
+		VIM:SendMouseButtonEvent(pos.X + size.X / 2, pos.Y + size.Y / 2, 0, false, game, 0)
+	end)
+	return true
+end
+local function touchBtn(name)
+	local guiRoot = player:FindFirstChild("PlayerGui")
+	local touch = guiRoot and guiRoot:FindFirstChild("CBG_Touch")
+	return touch and touch:FindFirstChild(name)
+end
+local downBusy = false
+downBtn.MouseButton1Click:Connect(function()
+	if downBusy then return end
+	if not lockOn or not target or not targetRoot then
+		statusLabel.Text = "AUTO DOWN: trava num alvo primeiro"
+		return
+	end
+	local _, myRoot = myParts()
+	if myRoot and (targetRoot.Position - myRoot.Position).Magnitude > 14 then
+		statusLabel.Text = "AUTO DOWN: chega mais perto do alvo"
+		return
+	end
+	downBusy = true
+	task.spawn(function()
+		local punch = touchBtn("PUNCH")
+		for _ = 1, 3 do
+			tapGui(punch)
+			task.wait(0.42)
+		end
+		-- pulo
+		local guiRoot = player:FindFirstChild("PlayerGui")
+		local jump = guiRoot and guiRoot:FindFirstChild("TouchGui")
+			and guiRoot.TouchGui:FindFirstChild("TouchControlFrame")
+			and guiRoot.TouchGui.TouchControlFrame:FindFirstChild("JumpButton")
+		if jump then
+			tapGui(jump)
+		else
+			local _, _, hum = myParts()
+			if hum then hum.Jump = true end
+		end
+		task.wait(0.22)
+		tapGui(punch)
+		downBusy = false
+	end)
 end)
 
 print("[SPIDER] lock-on pronto")
