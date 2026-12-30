@@ -1,0 +1,1049 @@
+-- SPIDER HUB | Chess Battlegrounds: HITBOX + LOCK-ON
+print("[CB] carregando...")
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local hitboxOn, lockOn = false, false
+local hitboxSize, lockRange = 10, 80
+local original, applied = {}, {}
+local target, targetRoot, targetHum, highlight
+local camYaw = 0
+
+local BG = Color3.fromRGB(8, 18, 14)
+local PANEL = Color3.fromRGB(13, 30, 22)
+local PANEL2 = Color3.fromRGB(18, 42, 30)
+local ACCENT = Color3.fromRGB(0, 255, 150)
+local RED = Color3.fromRGB(225, 35, 55)
+local TEXT = Color3.fromRGB(235, 245, 240)
+local MUTED = Color3.fromRGB(140, 175, 158)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "CB_GUI"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+local parentOk = false
+if gethui then
+	parentOk = pcall(function() gui.Parent = gethui() end)
+end
+if not parentOk then
+	parentOk = pcall(function() gui.Parent = game:GetService("CoreGui") end)
+end
+if not parentOk then
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
+local function corner(obj, r)
+	Instance.new("UICorner", obj).CornerRadius = UDim.new(0, r or 8)
+end
+local function label(parent, text, size, pos, font, textSize, color, align)
+	local l = Instance.new("TextLabel", parent)
+	l.Size, l.Position = size, pos
+	l.BackgroundTransparency = 1
+	l.Text = text
+	l.Font = font or Enum.Font.Gotham
+	l.TextSize = textSize or 13
+	l.TextColor3 = color or TEXT
+	l.TextXAlignment = align or Enum.TextXAlignment.Left
+	l.ZIndex = 12
+	return l
+end
+local function panel(parent, size, pos, bg)
+	local f = Instance.new("Frame", parent)
+	f.Size, f.Position = size, pos
+	f.BackgroundColor3 = bg or PANEL
+	f.BackgroundTransparency = 0.18
+	f.BorderSizePixel = 0
+	f.ZIndex = 11
+	corner(f, 10)
+	local st = Instance.new("UIStroke", f)
+	st.Color = Color3.fromRGB(30, 70, 50)
+	st.Thickness = 1
+	return f
+end
+
+-- Animacao de clique em qualquer botao
+local function addClickAnim(btn)
+	local sc = Instance.new("UIScale", btn)
+	local function tweenTo(v)
+		TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = v}):Play()
+	end
+	btn.MouseButton1Down:Connect(function() tweenTo(0.9) end)
+	btn.MouseButton1Up:Connect(function() tweenTo(1) end)
+	btn.MouseLeave:Connect(function() tweenTo(1) end)
+end
+
+-- Aranha desenhada com frames ao redor da letra A
+local function drawSpider(parent, cx, cy, legLen, color)
+	local body = Instance.new("Frame", parent)
+	body.Size = UDim2.fromOffset(legLen * 0.62, legLen * 0.72)
+	body.AnchorPoint = Vector2.new(0.5, 0.5)
+	body.Position = UDim2.fromOffset(cx, cy)
+	body.BackgroundColor3 = color
+	body.BorderSizePixel = 0
+	body.ZIndex = 11
+	corner(body, 99)
+	for side = -1, 1, 2 do
+		for i = 0, 3 do
+			local leg = Instance.new("Frame", parent)
+			leg.Size = UDim2.fromOffset(legLen, 2.5)
+			leg.AnchorPoint = Vector2.new(side == 1 and 0 or 1, 0.5)
+			leg.Position = UDim2.fromOffset(cx + side * legLen * 0.22, cy - legLen * 0.3 + i * legLen * 0.2)
+			leg.Rotation = side * (-42 + i * 28)
+			leg.BackgroundColor3 = color
+			leg.BorderSizePixel = 0
+			leg.ZIndex = 11
+			corner(leg, 2)
+		end
+	end
+end
+
+-- Foto do logo: baixa do Pinterest e salva no executor na 1a vez
+local LOGO_URL = "https://i.pinimg.com/736x/0e/64/d9/0e64d9605d3726e910df168444275228.jpg"
+local logoImageId = nil
+local function loadLogo()
+	if not getcustomasset then return end
+	if isfile and isfile("spider-hub-logo.jpg") then
+		local ok, id = pcall(getcustomasset, "spider-hub-logo.jpg")
+		if ok then logoImageId = id return end
+	end
+	if writefile then
+		local ok, data = pcall(function() return game:HttpGet(LOGO_URL) end)
+		if ok and data and #data > 1000 then
+			pcall(writefile, "spider-hub-logo.jpg", data)
+			local ok2, id = pcall(getcustomasset, "spider-hub-logo.jpg")
+			if ok2 then logoImageId = id end
+		end
+	end
+end
+loadLogo()
+local spinningImages = {}
+local function addLogoImage(parent, size)
+	local img = Instance.new("ImageLabel", parent)
+	img.Size = UDim2.fromOffset(size, size)
+	img.AnchorPoint = Vector2.new(0.5, 0.5)
+	img.Position = UDim2.fromScale(0.5, 0.5)
+	img.BackgroundTransparency = 1
+	img.BorderSizePixel = 0
+	img.ZIndex = 14
+	corner(img, 99)
+	if logoImageId then img.Image = logoImageId end
+	-- Gorro de Natal
+	local hatCone = Instance.new("Frame", img)
+	hatCone.Size = UDim2.fromScale(0.62, 0.5)
+	hatCone.AnchorPoint = Vector2.new(0.5, 1)
+	hatCone.Position = UDim2.fromScale(0.58, 0.16)
+	hatCone.Rotation = 24
+	hatCone.BackgroundColor3 = Color3.fromRGB(220, 30, 45)
+	hatCone.BorderSizePixel = 0
+	hatCone.ZIndex = 15
+	corner(hatCone, 99)
+	local hatBrim = Instance.new("Frame", img)
+	hatBrim.Size = UDim2.fromScale(0.78, 0.2)
+	hatBrim.AnchorPoint = Vector2.new(0.5, 0.5)
+	hatBrim.Position = UDim2.fromScale(0.5, 0.14)
+	hatBrim.Rotation = -6
+	hatBrim.BackgroundColor3 = Color3.fromRGB(250, 250, 250)
+	hatBrim.BorderSizePixel = 0
+	hatBrim.ZIndex = 16
+	corner(hatBrim, 99)
+	local pompom = Instance.new("Frame", img)
+	pompom.Size = UDim2.fromScale(0.3, 0.3)
+	pompom.AnchorPoint = Vector2.new(0.5, 0.5)
+	pompom.Position = UDim2.fromScale(0.86, -0.08)
+	pompom.BackgroundColor3 = Color3.fromRGB(250, 250, 250)
+	pompom.BorderSizePixel = 0
+	pompom.ZIndex = 16
+	corner(pompom, 99)
+	table.insert(spinningImages, img)
+	if not logoImageId then
+		task.spawn(function()
+			for _ = 1, 20 do
+				task.wait(0.5)
+				if logoImageId then
+					if img.Parent then img.Image = logoImageId end
+					break
+				end
+				loadLogo()
+			end
+		end)
+	end
+	return img
+end
+-- Giro infinito
+RunService.RenderStepped:Connect(function(dt)
+	for _, img in ipairs(spinningImages) do
+		img.Rotation = (img.Rotation + dt * 180) % 360
+	end
+end)
+
+-- Janela principal
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.fromOffset(540, 392)
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.Position = UDim2.fromScale(0.5, 0.5)
+frame.BackgroundColor3 = BG
+frame.BackgroundTransparency = 0.28
+frame.BorderSizePixel = 0
+frame.ZIndex = 10
+corner(frame, 14)
+local frameGrad = Instance.new("UIGradient", frame)
+frameGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 38, 24)),
+	ColorSequenceKeypoint.new(0.55, Color3.fromRGB(8, 20, 15)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 10, 14)),
+})
+frameGrad.Rotation = 35
+local stroke = Instance.new("UIStroke", frame)
+stroke.Thickness = 2.5
+stroke.Color = ACCENT
+
+-- Neve de Natal caindo dentro da janela
+local snowflakes = {}
+for i = 1, 26 do
+	local flake = Instance.new("Frame", frame)
+	local sz = math.random(2, 5)
+	flake.Size = UDim2.fromOffset(sz, sz)
+	flake.Position = UDim2.fromOffset(math.random(6, 528), math.random(0, 386))
+	flake.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	flake.BackgroundTransparency = math.random(25, 65) / 100
+	flake.BorderSizePixel = 0
+	flake.ZIndex = 10
+	corner(flake, 99)
+	table.insert(snowflakes, {obj = flake, speed = math.random(18, 46), sway = math.random(6, 18), phase = math.random() * 6.28})
+end
+RunService.RenderStepped:Connect(function(dt)
+	if not frame.Visible then return end
+	local t = tick()
+	for _, f in ipairs(snowflakes) do
+		local pos = f.obj.Position
+		local y = pos.Y.Offset + f.speed * dt
+		if y > 392 then y = -6 end
+		local x = pos.X.Offset + math.sin(t * 1.6 + f.phase) * f.sway * dt
+		if x < 2 then x = 2 elseif x > 532 then x = 532 end
+		f.obj.Position = UDim2.fromOffset(x, y)
+	end
+end)
+
+local uiScale = Instance.new("UIScale", frame)
+local function fitScale()
+	local vp = camera.ViewportSize
+	uiScale.Scale = math.min(0.82, (vp.X - 16) / 540, (vp.Y - 16) / 392)
+end
+fitScale()
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitScale)
+
+-- Topbar (arrastar)
+local topbar = Instance.new("Frame", frame)
+topbar.Size = UDim2.new(1, 0, 0, 46)
+topbar.BackgroundTransparency = 1
+topbar.ZIndex = 11
+local logo = Instance.new("Frame", topbar)
+logo.Size = UDim2.fromOffset(32, 32)
+logo.Position = UDim2.fromOffset(12, 7)
+logo.BackgroundColor3 = PANEL2
+logo.BorderSizePixel = 0
+logo.ZIndex = 12
+corner(logo, 16)
+local logoA = label(logo, "A", UDim2.new(1, 0, 1, 0), UDim2.fromOffset(0, 0), Enum.Font.GothamBold, 16, ACCENT, Enum.TextXAlignment.Center)
+logoA.ZIndex = 13
+addLogoImage(logo, 30)
+label(topbar, "SPIDER HUB", UDim2.fromOffset(160, 20), UDim2.fromOffset(52, 5), Enum.Font.GothamBold, 15, TEXT)
+label(topbar, "CHESS BATTLEGROUNDS - NATAL", UDim2.fromOffset(180, 16), UDim2.fromOffset(52, 25), Enum.Font.GothamBold, 9, MUTED)
+local statusTop = label(topbar, "HITBOX: OFF   LOCK-ON: OFF", UDim2.fromOffset(250, 30), UDim2.new(1, -300, 0, 8), Enum.Font.GothamBold, 11, MUTED, Enum.TextXAlignment.Center)
+local closeBtn = Instance.new("TextButton", topbar)
+closeBtn.Size = UDim2.fromOffset(30, 30)
+closeBtn.Position = UDim2.new(1, -40, 0, 8)
+closeBtn.BackgroundColor3 = RED
+closeBtn.Text = "X"
+closeBtn.TextColor3 = TEXT
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 14
+closeBtn.AutoButtonColor = false
+closeBtn.ZIndex = 12
+corner(closeBtn, 7)
+addClickAnim(closeBtn)
+
+-- Fileira de pontinhos coloridos (referencia)
+for i = 0, 27 do
+	local dot = Instance.new("Frame", frame)
+	dot.Size = UDim2.fromOffset(5, 5)
+	dot.Position = UDim2.fromOffset(14 + i * 18.5, 50)
+	dot.BackgroundColor3 = Color3.fromHSV(i / 28, 0.85, 1)
+	dot.BorderSizePixel = 0
+	dot.ZIndex = 11
+	corner(dot, 3)
+end
+
+-- Sidebar com abas
+local sidebar = panel(frame, UDim2.fromOffset(140, 318), UDim2.fromOffset(12, 62))
+label(sidebar, "CORE", UDim2.fromOffset(110, 16), UDim2.fromOffset(12, 8), Enum.Font.GothamBold, 9, MUTED)
+local function tabButton(text, y)
+	local b = Instance.new("TextButton", sidebar)
+	b.Size = UDim2.new(1, -16, 0, 38)
+	b.Position = UDim2.fromOffset(8, y)
+	b.BackgroundColor3 = PANEL
+	b.Text = text
+	b.TextColor3 = MUTED
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.AutoButtonColor = false
+	b.ZIndex = 12
+	corner(b, 8)
+	addClickAnim(b)
+	return b
+end
+local hitboxTab = tabButton("HITBOX", 30)
+local lockTab = tabButton("LOCK-ON", 76)
+local configTab = tabButton("CONFIG", 122)
+label(sidebar, "SPIDER HUB", UDim2.new(1, -16, 0, 18), UDim2.fromOffset(8, 280), Enum.Font.GothamBold, 10, MUTED, Enum.TextXAlignment.Center)
+label(sidebar, "hitbox + lock-on", UDim2.new(1, -16, 0, 16), UDim2.fromOffset(8, 296), Enum.Font.Gotham, 9, MUTED, Enum.TextXAlignment.Center)
+
+-- Paginas
+local function page()
+	local p = Instance.new("Frame", frame)
+	p.Size = UDim2.fromOffset(368, 318)
+	p.Position = UDim2.fromOffset(160, 62)
+	p.BackgroundTransparency = 1
+	p.ZIndex = 11
+	return p
+end
+local hitboxPage, lockPage, configPage = page(), page(), page()
+lockPage.Visible = false
+configPage.Visible = false
+
+local function toggleRow(parent, title, desc, y)
+	local box = panel(parent, UDim2.new(1, 0, 0, 74), UDim2.fromOffset(0, y))
+	label(box, title, UDim2.fromOffset(220, 24), UDim2.fromOffset(14, 10), Enum.Font.GothamBold, 15, TEXT)
+	local d = label(box, desc, UDim2.fromOffset(250, 36), UDim2.fromOffset(14, 36), Enum.Font.Gotham, 11, MUTED)
+	d.TextWrapped = true
+	d.TextYAlignment = Enum.TextYAlignment.Top
+	local pill = Instance.new("TextButton", box)
+	pill.Size = UDim2.fromOffset(64, 32)
+	pill.Position = UDim2.new(1, -78, 0, 21)
+	pill.BackgroundColor3 = Color3.fromRGB(45, 55, 50)
+	pill.Text = "OFF"
+	pill.TextColor3 = TEXT
+	pill.Font = Enum.Font.GothamBold
+	pill.TextSize = 13
+	pill.AutoButtonColor = false
+	pill.ZIndex = 13
+	corner(pill, 16)
+	addClickAnim(pill)
+	return pill
+end
+
+local function adjustRow(parent, title, y)
+	local box = panel(parent, UDim2.new(1, 0, 0, 66), UDim2.fromOffset(0, y))
+	label(box, title, UDim2.fromOffset(220, 24), UDim2.fromOffset(14, 10), Enum.Font.GothamBold, 13, MUTED)
+	local value = label(box, "0", UDim2.fromOffset(90, 34), UDim2.fromOffset(14, 34), Enum.Font.GothamBold, 22, ACCENT)
+	local function adjBtn(text, x)
+		local b = Instance.new("TextButton", box)
+		b.Size = UDim2.fromOffset(46, 40)
+		b.Position = UDim2.new(1, x, 0, 14)
+		b.BackgroundColor3 = PANEL2
+		b.Text = text
+		b.TextColor3 = TEXT
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 20
+		b.AutoButtonColor = false
+		b.ZIndex = 13
+		corner(b, 9)
+		addClickAnim(b)
+		return b
+	end
+	return value, adjBtn("-", -108), adjBtn("+", -54)
+end
+
+local hitboxBtn = toggleRow(hitboxPage, "HITBOX RGB", "Aumenta a hitbox dos jogadores com cor RGB. Teclas - e + ajustam.", 0)
+local sizeValue, sizeMinus, sizePlus = adjustRow(hitboxPage, "TAMANHO DA HITBOX", 82)
+local hitboxStatus = label(hitboxPage, "Status: desligado", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(4, 158), Enum.Font.GothamBold, 12, MUTED)
+
+local lockBtn = toggleRow(lockPage, "LOCK-ON", "Mira e camera travam no alvo mais proximo da mira. Dummy e NPC tambem.", 0)
+local rangeValue, rangeMinus, rangePlus = adjustRow(lockPage, "ALCANCE DO LOCK-ON", 82)
+local lockStatus = label(lockPage, "Alvo: nenhum", UDim2.new(1, 0, 0, 20), UDim2.fromOffset(4, 152), Enum.Font.GothamBold, 12, MUTED)
+local attackerBox = panel(lockPage, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 176))
+label(attackerBox, "LOCK AO SER ATACADO", UDim2.fromOffset(240, 20), UDim2.fromOffset(14, 4), Enum.Font.GothamBold, 12, TEXT)
+label(attackerBox, "Trava em quem te acertar", UDim2.fromOffset(240, 16), UDim2.fromOffset(14, 24), Enum.Font.Gotham, 10, MUTED)
+local attackerBtn = Instance.new("TextButton", attackerBox)
+attackerBtn.Size = UDim2.fromOffset(56, 28)
+attackerBtn.Position = UDim2.new(1, -68, 0, 8)
+attackerBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
+attackerBtn.Text = "ON"
+attackerBtn.TextColor3 = TEXT
+attackerBtn.Font = Enum.Font.GothamBold
+attackerBtn.TextSize = 12
+attackerBtn.AutoButtonColor = false
+attackerBtn.ZIndex = 13
+corner(attackerBtn, 14)
+addClickAnim(attackerBtn)
+local lockAttacker = true
+local listBox = panel(lockPage, UDim2.new(1, 0, 0, 92), UDim2.fromOffset(0, 226))
+label(listBox, "JOGADORES - toca pra travar", UDim2.fromOffset(280, 18), UDim2.fromOffset(12, 6), Enum.Font.GothamBold, 10, MUTED)
+local playerList = Instance.new("ScrollingFrame", listBox)
+playerList.Size = UDim2.new(1, -16, 1, -34)
+playerList.Position = UDim2.fromOffset(8, 28)
+playerList.BackgroundTransparency = 1
+playerList.BorderSizePixel = 0
+playerList.ScrollBarThickness = 4
+playerList.ScrollBarImageColor3 = ACCENT
+playerList.CanvasSize = UDim2.new(0, 0, 0, 0)
+playerList.ZIndex = 12
+local listLayout = Instance.new("UIListLayout", playerList)
+listLayout.Padding = UDim.new(0, 5)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- Aba CONFIG: presets nomeados + auto load
+local configBox = panel(configPage, UDim2.new(1, 0, 0, 96), UDim2.fromOffset(0, 0))
+label(configBox, "SALVAR CONFIGURACAO", UDim2.fromOffset(240, 20), UDim2.fromOffset(14, 8), Enum.Font.GothamBold, 13, TEXT)
+label(configBox, "Salva hitbox, alcance e lock ao ser atacado", UDim2.fromOffset(280, 16), UDim2.fromOffset(14, 28), Enum.Font.Gotham, 10, MUTED)
+local configNameBox = Instance.new("TextBox", configBox)
+configNameBox.Size = UDim2.new(1, -128, 0, 38)
+configNameBox.Position = UDim2.fromOffset(14, 48)
+configNameBox.BackgroundColor3 = PANEL2
+configNameBox.BackgroundTransparency = 0.1
+configNameBox.Text = ""
+configNameBox.PlaceholderText = "Nome da configuracao"
+configNameBox.PlaceholderColor3 = MUTED
+configNameBox.TextColor3 = TEXT
+configNameBox.Font = Enum.Font.GothamBold
+configNameBox.TextSize = 13
+configNameBox.ClearTextOnFocus = false
+configNameBox.ZIndex = 13
+corner(configNameBox, 9)
+local saveConfigBtn = Instance.new("TextButton", configBox)
+saveConfigBtn.Size = UDim2.fromOffset(92, 38)
+saveConfigBtn.Position = UDim2.new(1, -106, 0, 48)
+saveConfigBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
+saveConfigBtn.Text = "SALVAR"
+saveConfigBtn.TextColor3 = TEXT
+saveConfigBtn.Font = Enum.Font.GothamBold
+saveConfigBtn.TextSize = 13
+saveConfigBtn.AutoButtonColor = false
+saveConfigBtn.ZIndex = 13
+corner(saveConfigBtn, 9)
+addClickAnim(saveConfigBtn)
+local autoLoadBox = panel(configPage, UDim2.new(1, 0, 0, 52), UDim2.fromOffset(0, 104))
+label(autoLoadBox, "AUTO LOAD", UDim2.fromOffset(200, 20), UDim2.fromOffset(14, 6), Enum.Font.GothamBold, 13, TEXT)
+local autoLoadStatus = label(autoLoadBox, "Nenhuma configuracao automatica", UDim2.fromOffset(270, 16), UDim2.fromOffset(14, 27), Enum.Font.Gotham, 10, MUTED)
+local autoLoadBtn = Instance.new("TextButton", autoLoadBox)
+autoLoadBtn.Size = UDim2.fromOffset(56, 28)
+autoLoadBtn.Position = UDim2.new(1, -68, 0, 12)
+autoLoadBtn.BackgroundColor3 = Color3.fromRGB(45, 55, 50)
+autoLoadBtn.Text = "OFF"
+autoLoadBtn.TextColor3 = TEXT
+autoLoadBtn.Font = Enum.Font.GothamBold
+autoLoadBtn.TextSize = 12
+autoLoadBtn.AutoButtonColor = false
+autoLoadBtn.ZIndex = 13
+corner(autoLoadBtn, 14)
+addClickAnim(autoLoadBtn)
+local configListBox = panel(configPage, UDim2.new(1, 0, 0, 152), UDim2.fromOffset(0, 164))
+label(configListBox, "CONFIGURACOES SALVAS - toca pra carregar", UDim2.fromOffset(320, 18), UDim2.fromOffset(12, 6), Enum.Font.GothamBold, 10, MUTED)
+local configList = Instance.new("ScrollingFrame", configListBox)
+configList.Size = UDim2.new(1, -16, 1, -34)
+configList.Position = UDim2.fromOffset(8, 28)
+configList.BackgroundTransparency = 1
+configList.BorderSizePixel = 0
+configList.ScrollBarThickness = 4
+configList.ScrollBarImageColor3 = ACCENT
+configList.CanvasSize = UDim2.new(0, 0, 0, 0)
+configList.ZIndex = 12
+local configLayout = Instance.new("UIListLayout", configList)
+configLayout.Padding = UDim.new(0, 5)
+configLayout.SortOrder = Enum.SortOrder.LayoutOrder
+local configStatus = label(configPage, "", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(4, 322 - 24), Enum.Font.GothamBold, 11, MUTED)
+
+sizeValue.Text = tostring(hitboxSize)
+rangeValue.Text = tostring(lockRange)
+sizeMinus.MouseButton1Click:Connect(function()
+	hitboxSize = math.max(4, hitboxSize - 2)
+	sizeValue.Text = tostring(hitboxSize)
+end)
+sizePlus.MouseButton1Click:Connect(function()
+	hitboxSize = math.min(30, hitboxSize + 2)
+	sizeValue.Text = tostring(hitboxSize)
+end)
+rangeMinus.MouseButton1Click:Connect(function()
+	lockRange = math.max(30, lockRange - 10)
+	rangeValue.Text = tostring(lockRange)
+end)
+rangePlus.MouseButton1Click:Connect(function()
+	lockRange = math.min(200, lockRange + 10)
+	rangeValue.Text = tostring(lockRange)
+end)
+
+local function refreshTopStatus()
+	statusTop.Text = "HITBOX: " .. (hitboxOn and "ON" or "OFF") .. "   LOCK-ON: " .. (lockOn and "ON" or "OFF")
+	hitboxStatus.Text = "Status: " .. (hitboxOn and "ativo, tamanho " .. hitboxSize or "desligado")
+end
+
+local function setPill(pill, state)
+	pill.Text = state and "ON" or "OFF"
+	pill.BackgroundColor3 = state and Color3.fromRGB(0, 170, 95) or Color3.fromRGB(45, 55, 50)
+end
+
+-- Troca de aba
+local function showTab(which)
+	local isHitbox = which == "hitbox"
+	hitboxPage.Visible = which == "hitbox"
+	lockPage.Visible = which == "lock"
+	configPage.Visible = which == "config"
+	for tab, name in pairs({[hitboxTab] = "hitbox", [lockTab] = "lock", [configTab] = "config"}) do
+		local active = which == name
+		tab.BackgroundColor3 = active and RED or PANEL
+		tab.TextColor3 = active and TEXT or MUTED
+	end
+end
+hitboxTab.MouseButton1Click:Connect(function() showTab("hitbox") end)
+lockTab.MouseButton1Click:Connect(function() showTab("lock") end)
+configTab.MouseButton1Click:Connect(function() showTab("config") end)
+showTab("hitbox")
+
+-- Minimizar / reabrir
+local floatBtn = Instance.new("TextButton", gui)
+floatBtn.Size = UDim2.fromOffset(52, 52)
+floatBtn.Position = UDim2.fromOffset(16, 120)
+floatBtn.BackgroundColor3 = BG
+floatBtn.Text = "A"
+floatBtn.TextColor3 = ACCENT
+floatBtn.Font = Enum.Font.GothamBold
+floatBtn.TextSize = 22
+floatBtn.AutoButtonColor = false
+floatBtn.Visible = false
+floatBtn.ZIndex = 20
+corner(floatBtn, 26)
+addClickAnim(floatBtn)
+addLogoImage(floatBtn, 46)
+local floatStroke = Instance.new("UIStroke", floatBtn)
+floatStroke.Thickness = 2
+floatStroke.Color = ACCENT
+closeBtn.MouseButton1Click:Connect(function()
+	frame.Visible = false
+	floatBtn.Visible = true
+end)
+floatBtn.MouseButton1Click:Connect(function()
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Visible = true
+	floatBtn.Visible = false
+end)
+
+local function myParts()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return char, root, hum
+end
+
+-- HITBOX
+local hitboxHighlights = {}
+local function restoreHitboxes()
+	for hrp, d in pairs(original) do
+		if hrp.Parent then
+			hrp.Size, hrp.Transparency, hrp.CanCollide, hrp.Color = d.Size, d.Transparency, d.CanCollide, d.Color
+		end
+	end
+	for char, hl in pairs(hitboxHighlights) do
+		if hl.Parent then hl:Destroy() end
+	end
+	table.clear(hitboxHighlights)
+	table.clear(original)
+	table.clear(applied)
+end
+
+hitboxBtn.MouseButton1Click:Connect(function()
+	hitboxOn = not hitboxOn
+	setPill(hitboxBtn, hitboxOn)
+	refreshTopStatus()
+	if not hitboxOn then restoreHitboxes() end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(0.2)
+		if hitboxOn then
+			for _, other in ipairs(Players:GetPlayers()) do
+				if other ~= player and other.Character then
+					local hrp = other.Character:FindFirstChild("HumanoidRootPart")
+					local hum = other.Character:FindFirstChildOfClass("Humanoid")
+					if hrp and hum and hum.Health > 0 and applied[hrp] ~= hitboxSize then
+						if not original[hrp] then
+							original[hrp] = {Size = hrp.Size, Transparency = hrp.Transparency, CanCollide = hrp.CanCollide, Color = hrp.Color}
+						end
+						hrp.Size = Vector3.new(hitboxSize, hitboxSize, hitboxSize)
+						hrp.Transparency, hrp.CanCollide = 0.88, false
+						hrp.Material = Enum.Material.Neon
+						if not hitboxHighlights[other.Character] then
+							local hl = Instance.new("Highlight", other.Character)
+							hl.FillTransparency = 0.92
+							hl.OutlineTransparency = 0
+							hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+							hitboxHighlights[other.Character] = hl
+						end
+						applied[hrp] = hitboxSize
+					end
+				end
+			end
+		end
+	end
+end)
+
+-- LOCK-ON
+local function hasLOS(fromPos, entry)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {player.Character, entry.model}
+	local dir = entry.root.Position - fromPos
+	local hit = workspace:Raycast(fromPos, dir, params)
+	return not hit or hit.Distance >= dir.Magnitude - 2
+end
+
+local function getTargets()
+	local char, myRoot = myParts()
+	if not myRoot then return {} end
+	local list = {}
+	for _, hum in ipairs(workspace:GetDescendants()) do
+		if hum:IsA("Humanoid") and hum.Health > 0 then
+			local model = hum.Parent
+			local root = model and (model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Torso") or model.PrimaryPart)
+			if model and model ~= char and root then
+				local dist = (root.Position - myRoot.Position).Magnitude
+				if dist <= lockRange then
+					local aim = camera.CFrame.LookVector:Dot((root.Position - camera.CFrame.Position).Unit)
+					local entry = {model = model, root = root, hum = hum, dist = dist, aim = aim}
+					if (aim > 0.3 or dist < 25) and hasLOS(camera.CFrame.Position, entry) then
+						table.insert(list, entry)
+					end
+				end
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		if math.abs(a.aim - b.aim) > 0.15 then return a.aim > b.aim end
+		return a.dist < b.dist
+	end)
+	return list
+end
+
+local function setTarget(entry)
+	if highlight then highlight:Destroy() highlight = nil end
+	target, targetRoot, targetHum = nil, nil, nil
+	if not entry then return end
+	target, targetRoot, targetHum = entry.model, entry.root, entry.hum
+	highlight = Instance.new("Highlight", target)
+	highlight.FillTransparency, highlight.OutlineTransparency = 0.85, 0
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+end
+
+local function releaseCamera()
+	camera.CameraType = Enum.CameraType.Custom
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then camera.CameraSubject, hum.AutoRotate = hum, true end
+end
+
+local function setLock(state, entry)
+	lockOn = state
+	if lockOn then
+		setTarget(entry or getTargets()[1])
+		if not target then
+			lockOn = false
+		else
+			local look = camera.CFrame.LookVector
+			camYaw = math.atan2(-look.X, -look.Z)
+			camera.CameraType = Enum.CameraType.Scriptable
+		end
+	else
+		setTarget(nil)
+		releaseCamera()
+	end
+	setPill(lockBtn, lockOn)
+	refreshTopStatus()
+end
+
+lockBtn.MouseButton1Click:Connect(function() setLock(not lockOn) end)
+
+-- Lista de jogadores da aba Lock-On
+local function entryForPlayer(plr)
+	local char = plr.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not hum or hum.Health <= 0 then return nil end
+	local _, myRoot = myParts()
+	local dist = myRoot and (root.Position - myRoot.Position).Magnitude or 999
+	return {model = char, root = root, hum = hum, dist = dist, aim = 1}
+end
+
+local function refreshPlayerList()
+	for _, child in ipairs(playerList:GetChildren()) do
+		if child:IsA("TextButton") then child:Destroy() end
+	end
+	local order = 0
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player then
+			order = order + 1
+			local entry = entryForPlayer(plr)
+			local isTarget = lockOn and target and plr.Character == target
+			local b = Instance.new("TextButton", playerList)
+			b.Size = UDim2.new(1, -6, 0, 46)
+			b.BackgroundColor3 = isTarget and Color3.fromRGB(90, 18, 28) or PANEL2
+			b.BackgroundTransparency = 0.1
+			b.Text = ""
+			b.AutoButtonColor = false
+			b.LayoutOrder = order
+			b.ZIndex = 13
+			corner(b, 10)
+			local bst = Instance.new("UIStroke", b)
+			bst.Color = isTarget and RED or Color3.fromRGB(35, 85, 60)
+			bst.Thickness = isTarget and 2 or 1
+			local avatar = Instance.new("ImageLabel", b)
+			avatar.Size = UDim2.fromOffset(36, 36)
+			avatar.Position = UDim2.fromOffset(5, 5)
+			avatar.BackgroundColor3 = PANEL
+			avatar.BorderSizePixel = 0
+			avatar.ZIndex = 14
+			corner(avatar, 18)
+			task.spawn(function()
+				local ok, thumb = pcall(function()
+					return Players:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+				end)
+				if ok and avatar.Parent then avatar.Image = thumb end
+			end)
+			local nameLabel = label(b, (isTarget and "> " or "") .. plr.DisplayName, UDim2.fromOffset(190, 20), UDim2.fromOffset(48, 4), Enum.Font.GothamBold, 13, entry and TEXT or MUTED)
+			nameLabel.ZIndex = 14
+			local subLabel = label(b, "@" .. plr.Name, UDim2.fromOffset(190, 16), UDim2.fromOffset(48, 24), Enum.Font.Gotham, 10, MUTED)
+			subLabel.ZIndex = 14
+			local distLabel = label(b, entry and (math.floor(entry.dist) .. " studs") or "morto", UDim2.fromOffset(80, 20), UDim2.new(1, -88, 0, 4), Enum.Font.GothamBold, 12, isTarget and RED or ACCENT, Enum.TextXAlignment.Right)
+			distLabel.ZIndex = 14
+			if entry then
+				local hpBack = Instance.new("Frame", b)
+				hpBack.Size = UDim2.fromOffset(72, 5)
+				hpBack.Position = UDim2.new(1, -80, 0, 32)
+				hpBack.BackgroundColor3 = Color3.fromRGB(40, 50, 45)
+				hpBack.BorderSizePixel = 0
+				hpBack.ZIndex = 14
+				corner(hpBack, 3)
+				local hpFill = Instance.new("Frame", hpBack)
+				local frac = math.clamp(entry.hum.Health / math.max(1, entry.hum.MaxHealth), 0, 1)
+				hpFill.Size = UDim2.fromScale(frac, 1)
+				hpFill.BackgroundColor3 = frac > 0.35 and Color3.fromRGB(0, 220, 120) or RED
+				hpFill.BorderSizePixel = 0
+				hpFill.ZIndex = 15
+				corner(hpFill, 3)
+			end
+			addClickAnim(b)
+			b.MouseButton1Click:Connect(function()
+				local e = entryForPlayer(plr)
+				if e then
+					setLock(true, e)
+					refreshPlayerList()
+				end
+			end)
+		end
+	end
+	playerList.CanvasSize = UDim2.new(0, 0, 0, order * 51)
+end
+Players.PlayerAdded:Connect(refreshPlayerList)
+Players.PlayerRemoving:Connect(function() task.wait(0.2) refreshPlayerList() end)
+task.spawn(function()
+	while true do
+		refreshPlayerList()
+		task.wait(2)
+	end
+end)
+player.CharacterAdded:Connect(function() if lockOn then setLock(false) end end)
+
+-- Lock-on automatico em quem te atacar
+attackerBtn.MouseButton1Click:Connect(function()
+	lockAttacker = not lockAttacker
+	setPill(attackerBtn, lockAttacker)
+end)
+local lastHealth = 100
+local function watchHealth(char)
+	local hum = char:WaitForChild("Humanoid", 5)
+	if not hum then return end
+	lastHealth = hum.Health
+	hum.HealthChanged:Connect(function(hp)
+		local tookDamage = hp < lastHealth - 0.5
+		lastHealth = hp
+		if not tookDamage or not lockAttacker or hp <= 0 then return end
+		-- quem bateu: atributo LastHitBy do jogo, senao jogador proximo com golpe fresco
+		local attacker = nil
+		local lastHitBy = char:GetAttribute("LastHitBy")
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= player and lastHitBy and (tostring(lastHitBy) == plr.Name or tostring(lastHitBy) == plr.DisplayName) then
+				attacker = plr
+				break
+			end
+		end
+		if not attacker then
+			local _, myRoot = myParts()
+			local bestDist = 30
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if plr ~= player and plr.Character then
+					local e = entryForPlayer(plr)
+					local lma = plr.Character:GetAttribute("LastMoveAt")
+					local fresh = lma and math.abs(workspace:GetServerTimeNow() - lma) < 1
+					if e and myRoot and e.dist < bestDist and (fresh or e.dist < 12) then
+						bestDist = e.dist
+						attacker = plr
+					end
+				end
+			end
+		end
+		if attacker then
+			local e = entryForPlayer(attacker)
+			if e and target ~= e.model then
+				setLock(true, e)
+				refreshPlayerList()
+			end
+		end
+	end)
+end
+if player.Character then task.spawn(watchHealth, player.Character) end
+player.CharacterAdded:Connect(function(char) task.spawn(watchHealth, char) end)
+
+UIS.InputBegan:Connect(function(i, processed)
+	if processed then return end
+	if i.KeyCode == Enum.KeyCode.Equals then hitboxSize = math.min(30, hitboxSize + 2) end
+	if i.KeyCode == Enum.KeyCode.Minus then hitboxSize = math.max(4, hitboxSize - 2) end
+	sizeValue.Text = tostring(hitboxSize)
+	refreshTopStatus()
+end)
+
+local function angleLerp(a, b, t)
+	local diff = (b - a + math.pi) % (math.pi * 2) - math.pi
+	return a + diff * t
+end
+
+local function predictedTargetPos()
+	local vel = targetRoot.AssemblyLinearVelocity
+	local predict = Vector3.new(vel.X, 0, vel.Z) * 0.12
+	if predict.Magnitude > 4 then predict = predict.Unit * 4 end
+	return targetRoot.Position + predict
+end
+
+RunService:BindToRenderStep("LockOnCB", Enum.RenderPriority.Last.Value, function(dt)
+	if not lockOn then return end
+	local char, myRoot, myHum = myParts()
+	if not myRoot or not myHum or myHum.Health <= 0 then setLock(false) return end
+	if myRoot.Anchored then
+		if camera.CameraType == Enum.CameraType.Scriptable then releaseCamera() end
+		return
+	end
+	if camera.CameraType ~= Enum.CameraType.Scriptable then
+		camera.CameraType = Enum.CameraType.Scriptable
+	end
+	if not targetRoot or not targetRoot.Parent or not targetHum or targetHum.Health <= 0
+		or (targetRoot.Position - myRoot.Position).Magnitude > lockRange + 20 then
+		setTarget(getTargets()[1])
+		if not target then setLock(false) end
+		return
+	end
+	local targetPos = predictedTargetPos()
+	local flat = Vector3.new(targetPos.X - myRoot.Position.X, 0, targetPos.Z - myRoot.Position.Z)
+	local dist = flat.Magnitude
+	if dist < 0.5 then return end
+	local dir = flat.Unit
+	local desiredYaw = math.atan2(-dir.X, -dir.Z)
+	camYaw = angleLerp(camYaw, desiredYaw, 1 - math.exp(-10 * dt))
+	local back = Vector3.new(math.sin(camYaw), 0, math.cos(camYaw))
+	local camDist = math.clamp(dist * 0.7, 11, 16)
+	local headPos = myRoot.Position + Vector3.new(0, 2, 0)
+	local camPos = headPos + back * camDist + Vector3.new(0, 4.5, 0)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {char, target}
+	local hit = workspace:Raycast(headPos, camPos - headPos, params)
+	if hit then camPos = hit.Position + hit.Normal * 0.5 end
+	local aimY = math.clamp(targetPos.Y + 1.5, myRoot.Position.Y - 1, myRoot.Position.Y + 6)
+	camera.CFrame = CFrame.lookAt(camPos, Vector3.new(targetPos.X, aimY, targetPos.Z))
+	myHum.AutoRotate = false
+	local myVel = myRoot.AssemblyLinearVelocity
+	if Vector3.new(myVel.X, 0, myVel.Z).Magnitude < 35 and myHum.WalkSpeed > 0 then
+		local look = myRoot.CFrame.LookVector
+		local currentYaw = math.atan2(-look.X, -look.Z)
+		local newYaw = angleLerp(currentYaw, desiredYaw, 1 - math.exp(-14 * dt))
+		local savedVel, savedAng = myRoot.AssemblyLinearVelocity, myRoot.AssemblyAngularVelocity
+		myRoot.CFrame = CFrame.new(myRoot.Position) * CFrame.Angles(0, newYaw, 0)
+		myRoot.AssemblyLinearVelocity, myRoot.AssemblyAngularVelocity = savedVel, savedAng
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		local rgb = Color3.fromHSV((tick() % 4) / 4, 1, 1)
+		stroke.Color = rgb
+		floatStroke.Color = rgb
+		if lockOn and target and targetRoot then
+			local _, myRoot = myParts()
+			local dist = myRoot and math.floor((targetRoot.Position - myRoot.Position).Magnitude) or 0
+			lockStatus.Text = "Alvo: " .. target.Name .. " (" .. dist .. " studs)"
+		else
+			lockStatus.Text = "Alvo: nenhum"
+		end
+		if highlight then highlight.OutlineColor, highlight.FillColor = rgb, rgb end
+		if hitboxOn then
+			for hrp in pairs(original) do
+				if hrp.Parent then hrp.Color = rgb end
+			end
+			for _, hl in pairs(hitboxHighlights) do
+				if hl.Parent then hl.OutlineColor, hl.FillColor = rgb, rgb end
+			end
+		end
+	end
+end)
+
+
+-- CONFIGURACOES: salvar / carregar / auto load
+local CONFIG_FILE = "spider-hub-configs.json"
+local configData = {presets = {}, autoload = nil}
+local function saveConfigData()
+	if writefile then
+		pcall(writefile, CONFIG_FILE, HttpService:JSONEncode(configData))
+	end
+end
+local function loadConfigData()
+	if readfile and isfile and isfile(CONFIG_FILE) then
+		local ok, decoded = pcall(function()
+			return HttpService:JSONDecode(readfile(CONFIG_FILE))
+		end)
+		if ok and type(decoded) == "table" then
+			configData.presets = decoded.presets or {}
+			configData.autoload = decoded.autoload
+		end
+	end
+end
+local function currentSettings()
+	return {
+		hitboxOn = hitboxOn,
+		hitboxSize = hitboxSize,
+		lockRange = lockRange,
+		lockAttacker = lockAttacker,
+	}
+end
+local function applySettings(cfg)
+	if type(cfg) ~= "table" then return end
+	if cfg.hitboxSize then
+		hitboxSize = math.clamp(cfg.hitboxSize, 4, 30)
+		sizeValue.Text = tostring(hitboxSize)
+	end
+	if cfg.lockRange then
+		lockRange = math.clamp(cfg.lockRange, 30, 200)
+		rangeValue.Text = tostring(lockRange)
+	end
+	if cfg.lockAttacker ~= nil then
+		lockAttacker = cfg.lockAttacker
+		setPill(attackerBtn, lockAttacker)
+	end
+	if cfg.hitboxOn ~= nil and cfg.hitboxOn ~= hitboxOn then
+		hitboxOn = cfg.hitboxOn
+		setPill(hitboxBtn, hitboxOn)
+		if not hitboxOn then restoreHitboxes() end
+	end
+	refreshTopStatus()
+end
+local refreshConfigList
+refreshConfigList = function()
+	for _, child in ipairs(configList:GetChildren()) do
+		if child:IsA("Frame") then child:Destroy() end
+	end
+	local names = {}
+	for name in pairs(configData.presets) do table.insert(names, name) end
+	table.sort(names)
+	for i, name in ipairs(names) do
+		local row = Instance.new("Frame", configList)
+		row.Size = UDim2.new(1, -6, 0, 42)
+		row.BackgroundColor3 = PANEL2
+		row.BackgroundTransparency = 0.1
+		row.BorderSizePixel = 0
+		row.LayoutOrder = i
+		row.ZIndex = 13
+		corner(row, 10)
+		local isAuto = configData.autoload == name
+		local nameLabel = label(row, (isAuto and "* " or "") .. name, UDim2.fromOffset(190, 20), UDim2.fromOffset(12, 4), Enum.Font.GothamBold, 13, TEXT)
+		nameLabel.ZIndex = 14
+		local cfg = configData.presets[name]
+		local sub = label(row, "hitbox " .. tostring(cfg.hitboxSize or "-") .. " | alcance " .. tostring(cfg.lockRange or "-"), UDim2.fromOffset(210, 16), UDim2.fromOffset(12, 23), Enum.Font.Gotham, 10, MUTED)
+		sub.ZIndex = 14
+		local loadBtn = Instance.new("TextButton", row)
+		loadBtn.Size = UDim2.fromOffset(76, 30)
+		loadBtn.Position = UDim2.new(1, -124, 0, 6)
+		loadBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 105)
+		loadBtn.Text = "CARREGAR"
+		loadBtn.TextColor3 = TEXT
+		loadBtn.Font = Enum.Font.GothamBold
+		loadBtn.TextSize = 11
+		loadBtn.AutoButtonColor = false
+		loadBtn.ZIndex = 14
+		corner(loadBtn, 8)
+		addClickAnim(loadBtn)
+		loadBtn.MouseButton1Click:Connect(function()
+			applySettings(configData.presets[name])
+			configStatus.Text = "Carregada: " .. name
+		end)
+		local delBtn = Instance.new("TextButton", row)
+		delBtn.Size = UDim2.fromOffset(36, 30)
+		delBtn.Position = UDim2.new(1, -42, 0, 6)
+		delBtn.BackgroundColor3 = RED
+		delBtn.Text = "X"
+		delBtn.TextColor3 = TEXT
+		delBtn.Font = Enum.Font.GothamBold
+		delBtn.TextSize = 12
+		delBtn.AutoButtonColor = false
+		delBtn.ZIndex = 14
+		corner(delBtn, 8)
+		addClickAnim(delBtn)
+		delBtn.MouseButton1Click:Connect(function()
+			configData.presets[name] = nil
+			if configData.autoload == name then configData.autoload = nil end
+			saveConfigData()
+			refreshConfigList()
+			configStatus.Text = "Apagada: " .. name
+		end)
+	end
+	configList.CanvasSize = UDim2.new(0, 0, 0, #names * 47)
+	local auto = configData.autoload
+	setPill(autoLoadBtn, auto ~= nil)
+	autoLoadStatus.Text = auto and ("Carrega sozinha ao abrir: " .. auto) or "Nenhuma configuracao automatica"
+end
+saveConfigBtn.MouseButton1Click:Connect(function()
+	local name = configNameBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+	if name == "" then
+		configStatus.Text = "Escreve um nome primeiro"
+		return
+	end
+	configData.presets[name] = currentSettings()
+	saveConfigData()
+	refreshConfigList()
+	configStatus.Text = "Salva: " .. name
+end)
+autoLoadBtn.MouseButton1Click:Connect(function()
+	if configData.autoload then
+		configData.autoload = nil
+	else
+		local name = configNameBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+		if name ~= "" and configData.presets[name] then
+			configData.autoload = name
+		else
+			configStatus.Text = "Escreve o nome de uma config salva"
+			return
+		end
+	end
+	saveConfigData()
+	refreshConfigList()
+end)
+loadConfigData()
+refreshConfigList()
+if configData.autoload and configData.presets[configData.autoload] then
+	applySettings(configData.presets[configData.autoload])
+	configStatus.Text = "Auto load: " .. configData.autoload
+end
+
+print("[CB] GUI criada, script ativo")
