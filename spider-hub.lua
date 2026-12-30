@@ -1433,3 +1433,5 @@ task.spawn(function()
 		task.wait()
 	end
 end)
+chatBtn.Visible = false
+chatFrame.Visible = false
