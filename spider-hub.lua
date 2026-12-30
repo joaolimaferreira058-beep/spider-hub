@@ -680,15 +680,10 @@ local function doDownslam()
 	downBusy = true
 	task.spawn(function()
 		local punch = touchBtn("PUNCH")
-		local guiRoot = player:FindFirstChild("PlayerGui")
-		local jump = guiRoot and guiRoot:FindFirstChild("TouchGui")
-			and guiRoot.TouchGui:FindFirstChild("TouchControlFrame")
-			and guiRoot.TouchGui.TouchControlFrame:FindFirstChild("JumpButton")
-		if jump then
-			tapGui(jump)
-		else
-			local _, _, hum = myParts()
-			if hum then hum.Jump = true end
+		local _, _, hum = myParts()
+		if hum then
+			hum.Jump = true
+			pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end)
 		end
 		task.wait(0.22)
 		tapGui(punch)
@@ -701,33 +696,28 @@ downBtn.MouseButton1Click:Connect(function()
 	downTitle.Text = autoDown and "AUTO DOWNSLAM: ON" or "AUTO DOWNSLAM: OFF"
 	downBtn.BackgroundColor3 = autoDown and Color3.fromRGB(0, 170, 95) or RED
 end)
--- Conta socos que acertam o alvo travado; no 3o, pula e derruba
+-- Conta seus toques no PUNCH; no 3o, pula e derruba
 task.spawn(function()
-	local hits, lastHp, lastHitAt, watched = 0, nil, 0, nil
+	local hits, lastHitAt, hooked = 0, 0, nil
 	while true do
-		task.wait(0.05)
-		if autoDown and lockOn and target and targetHum and targetRoot then
-			if watched ~= target then
-				watched, hits, lastHp = target, 0, targetHum.Health
-			end
-			local hp = targetHum.Health
-			if lastHp and hp < lastHp then
+		task.wait(0.3)
+		local punch = touchBtn("PUNCH")
+		if punch and hooked ~= punch then
+			hooked = punch
+			punch.MouseButton1Click:Connect(function()
+				if not autoDown or downBusy or not lockOn or not target or not targetRoot then return end
 				local _, myRoot = myParts()
 				local dist = myRoot and (targetRoot.Position - myRoot.Position).Magnitude or 99
-				-- so conta se foi voce que bateu e esta perto (soco, nao skill de longe)
-				if target:GetAttribute("LastHitBy") == player.UserId and dist < 14 then
-					if tick() - lastHitAt > 1.6 then hits = 0 end
-					hits = hits + 1
-					lastHitAt = tick()
-					if hits >= 3 then
-						hits = 0
-						doDownslam()
-					end
+				if dist > 16 then hits = 0 return end
+				if tick() - lastHitAt > 1.8 then hits = 0 end
+				hits = hits + 1
+				lastHitAt = tick()
+				statusLabel.Text = "Downslam: " .. hits .. "/3 socos"
+				if hits >= 3 then
+					hits = 0
+					doDownslam()
 				end
-			end
-			lastHp = hp
-		else
-			watched, hits, lastHp = nil, 0, nil
+			end)
 		end
 	end
 end)
