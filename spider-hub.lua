@@ -5,10 +5,11 @@ local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
-local hitboxOn, lockOn = false, false
+local hitboxOn, lockOn, antiLag = false, false, false
 local hitboxSize, lockRange = 10, 80
 local original, applied = {}, {}
 local target, targetRoot, targetHum, highlight
@@ -219,7 +220,7 @@ for i = 1, 26 do
 	table.insert(snowflakes, {obj = flake, speed = math.random(18, 46), sway = math.random(6, 18), phase = math.random() * 6.28})
 end
 RunService.RenderStepped:Connect(function(dt)
-	if not frame.Visible then return end
+	if not frame.Visible or antiLag then return end
 	local t = tick()
 	for _, f in ipairs(snowflakes) do
 		local pos = f.obj.Position
@@ -364,6 +365,7 @@ end
 local hitboxBtn = toggleRow(hitboxPage, "HITBOX RGB", "Aumenta a hitbox dos jogadores com cor RGB. Teclas - e + ajustam.", 0)
 local sizeValue, sizeMinus, sizePlus = adjustRow(hitboxPage, "TAMANHO DA HITBOX", 82)
 local hitboxStatus = label(hitboxPage, "Status: desligado", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(4, 158), Enum.Font.GothamBold, 12, MUTED)
+local antiLagBtn = toggleRow(hitboxPage, "ANTI LAG", "Graficos no minimo, sem sombras/efeitos e script mais leve.", 190)
 
 local lockBtn = toggleRow(lockPage, "LOCK-ON", "Mira e camera travam no alvo mais proximo da mira. Dummy e NPC tambem.", 0)
 local rangeValue, rangeMinus, rangePlus = adjustRow(lockPage, "ALCANCE DO LOCK-ON", 82)
@@ -566,7 +568,7 @@ end)
 
 task.spawn(function()
 	while true do
-		task.wait(0.2)
+		task.wait(antiLag and 0.4 or 0.2)
 		if hitboxOn then
 			for _, other in ipairs(Players:GetPlayers()) do
 				if other ~= player and other.Character then
@@ -753,7 +755,7 @@ Players.PlayerRemoving:Connect(function() task.wait(0.2) refreshPlayerList() end
 task.spawn(function()
 	while true do
 		refreshPlayerList()
-		task.wait(2)
+		task.wait(antiLag and 4 or 2)
 	end
 end)
 player.CharacterAdded:Connect(function() if lockOn then setLock(false) end end)
@@ -877,7 +879,7 @@ end)
 
 task.spawn(function()
 	while true do
-		task.wait(0.1)
+		task.wait(antiLag and 0.3 or 0.1)
 		local rgb = Color3.fromHSV((tick() % 4) / 4, 1, 1)
 		stroke.Color = rgb
 		floatStroke.Color = rgb
@@ -900,6 +902,48 @@ task.spawn(function()
 	end
 end)
 
+
+-- ANTI LAG
+local savedGraphics = nil
+local function applyAntiLag(on)
+	antiLag = on
+	setPill(antiLagBtn, on)
+	for _, f in ipairs(snowflakes) do f.obj.Visible = not on end
+	if on then
+		if not savedGraphics then
+			savedGraphics = {shadows = Lighting.GlobalShadows, effects = {}}
+			for _, fx in ipairs(Lighting:GetChildren()) do
+				if fx:IsA("PostEffect") then
+					savedGraphics.effects[fx] = fx.Enabled
+				end
+			end
+		end
+		Lighting.GlobalShadows = false
+		for fx in pairs(savedGraphics.effects) do
+			if fx.Parent then fx.Enabled = false end
+		end
+		pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
+		pcall(function() UserSettings():GetService("UserGameSettings").SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1 end)
+		-- Desliga particulas do mapa (nao as dos personagens)
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			if (obj:IsA("ParticleEmitter") or obj:IsA("Trail")) and not obj:IsDescendantOf(player.Character or workspace) then
+				local char = obj:FindFirstAncestorOfClass("Model")
+				if not (char and char:FindFirstChildOfClass("Humanoid")) then
+					obj.Enabled = false
+				end
+			end
+		end
+	else
+		if savedGraphics then
+			Lighting.GlobalShadows = savedGraphics.shadows
+			for fx, was in pairs(savedGraphics.effects) do
+				if fx.Parent then fx.Enabled = was end
+			end
+		end
+		pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Automatic end)
+	end
+end
+antiLagBtn.MouseButton1Click:Connect(function() applyAntiLag(not antiLag) end)
 
 -- CONFIGURACOES: salvar / carregar / auto load
 local CONFIG_FILE = "spider-hub-configs.json"
@@ -926,6 +970,7 @@ local function currentSettings()
 		hitboxSize = hitboxSize,
 		lockRange = lockRange,
 		lockAttacker = lockAttacker,
+		antiLag = antiLag,
 	}
 end
 local function applySettings(cfg)
@@ -941,6 +986,9 @@ local function applySettings(cfg)
 	if cfg.lockAttacker ~= nil then
 		lockAttacker = cfg.lockAttacker
 		setPill(attackerBtn, lockAttacker)
+	end
+	if cfg.antiLag ~= nil and cfg.antiLag ~= antiLag then
+		applyAntiLag(cfg.antiLag)
 	end
 	if cfg.hitboxOn ~= nil and cfg.hitboxOn ~= hitboxOn then
 		hitboxOn = cfg.hitboxOn
