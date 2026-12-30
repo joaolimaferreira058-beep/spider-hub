@@ -594,8 +594,22 @@ RunService:BindToRenderStep("SpiderLockOn", Enum.RenderPriority.Last.Value, func
 		if camera.CameraType == Enum.CameraType.Scriptable then releaseCamera() end
 		return
 	end
+	-- DASH: solta a camera e nao gira o boneco, pro dash do jogo funcionar livre
+	local dashSpeed = Vector3.new(myRoot.AssemblyLinearVelocity.X, 0, myRoot.AssemblyLinearVelocity.Z).Magnitude
+	local dashing = dashSpeed > 42 or (char and (char:GetAttribute("EvadeUntil") or 0) > os.time())
+	if dashing then
+		if camera.CameraType == Enum.CameraType.Scriptable then
+			releaseCamera()
+		end
+		return
+	end
 	if camera.CameraType ~= Enum.CameraType.Scriptable then
+		-- acabou o dash: retoma mirando no alvo
 		camera.CameraType = Enum.CameraType.Scriptable
+		if targetRoot then
+			local d = targetRoot.Position - myRoot.Position
+			camYaw = math.atan2(-d.X, -d.Z)
+		end
 	end
 	if not targetRoot or not targetRoot.Parent or not targetHum or targetHum.Health <= 0 then
 		-- alvo fixo: morreu/sumiu, desliga em vez de pular pra outra pessoa
