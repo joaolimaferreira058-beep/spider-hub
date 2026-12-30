@@ -350,10 +350,10 @@ local function getTargets()
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= player then consider(plr.Character) end
 	end
-	local dummies = workspace:FindFirstChild("Dummies")
-	if dummies then
-		for _, model in ipairs(dummies:GetChildren()) do
-			if model:IsA("Model") then consider(model) end
+	for _, model in ipairs(workspace:GetDescendants()) do
+		if model:IsA("Model") and model:FindFirstChildOfClass("Humanoid")
+			and not Players:GetPlayerFromCharacter(model) then
+			consider(model)
 		end
 	end
 	local function score(e)
@@ -484,9 +484,16 @@ local function refreshList()
 			end)
 		end
 	end
-	local dummies = workspace:FindFirstChild("Dummies")
-	if dummies then
-		for _, model in ipairs(dummies:GetChildren()) do
+	local npcModels = {}
+	for _, model in ipairs(workspace:GetDescendants()) do
+		if model:IsA("Model") and model:FindFirstChildOfClass("Humanoid")
+			and not Players:GetPlayerFromCharacter(model) and model ~= player.Character then
+			table.insert(npcModels, model)
+			if #npcModels >= 12 then break end
+		end
+	end
+	do
+		for _, model in ipairs(npcModels) do
 			if model:IsA("Model") and model:FindFirstChildOfClass("Humanoid") then
 				order = order + 1
 				local isTarget = lockOn and target == model
@@ -671,8 +678,24 @@ local function tapGui(btn)
 end
 local function touchBtn(name)
 	local guiRoot = player:FindFirstChild("PlayerGui")
-	local touch = guiRoot and guiRoot:FindFirstChild("CBG_Touch")
-	return touch and touch:FindFirstChild(name)
+	if not guiRoot then return nil end
+	local touch = guiRoot:FindFirstChild("CBG_Touch")
+	if touch and touch:FindFirstChild(name) then return touch:FindFirstChild(name) end
+	-- qualquer battlegrounds: procura botao pelo nome/texto
+	local nomes = {PUNCH = {"punch", "attack", "m1", "hit", "soco", "atacar"},
+		BLOCK = {"block", "defend", "guard", "bloquear"},
+		DASH = {"dash", "evade", "roll", "esquiva"}}
+	local alvos = nomes[name] or {string.lower(name)}
+	for _, obj in ipairs(guiRoot:GetDescendants()) do
+		if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+			local n = string.lower(obj.Name)
+			local t = obj:IsA("TextButton") and string.lower(obj.Text) or ""
+			for _, alvo in ipairs(alvos) do
+				if n:find(alvo, 1, true) or t:find(alvo, 1, true) then return obj end
+			end
+		end
+	end
+	return nil
 end
 local downBusy, autoDown = false, false
 local function doDownslam()
