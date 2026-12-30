@@ -739,8 +739,8 @@ corner(chatBtn, 9)
 addClickAnim(chatBtn)
 
 local chatFrame = Instance.new("Frame", gui)
-chatFrame.Size = UDim2.fromOffset(380, 460)
-chatFrame.Position = UDim2.new(0.5, -190, 0.5, -230)
+chatFrame.Size = UDim2.fromOffset(340, 400)
+chatFrame.Position = UDim2.new(0.5, -170, 0.5, -200)
 chatFrame.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
 chatFrame.BackgroundTransparency = 0.06
 chatFrame.Visible = false
@@ -1120,12 +1120,12 @@ end
 local oldReply = museReply
 museReply = function(raw)
 	local t = norm(raw)
-	if t:find("cria") or t:find("gera") or t:find("faz um script") or t:find("analisa") then
+	if t:find("cri") or t:find("gera") or t:find("faz") or t:find("monta") or t:find("analisa") or t:find("script") then
 		local kind = nil
 		if t:find("esp") or t:find("ver jogador") or t:find("highlight") then kind = "esp"
 		elseif t:find("fly") or t:find("voar") then kind = "fly"
 		elseif t:find("velocidade") or t:find("speed") or t:find("correr") then kind = "velocidade"
-		elseif t:find("lock") or t:find("trava") then kind = "lockon"
+		elseif t:find("lock") or t:find("trava") or t:find("mira") then kind = "lockon"
 		elseif t:find("analisa") or t:find("analise") then kind = "analise" end
 		if kind then
 			local info = scanGame()
@@ -1139,4 +1139,189 @@ museReply = function(raw)
 		return "Crio script de: esp, fly, velocidade, lockon ou analise do jogo. Fala tipo 'cria script de esp'."
 	end
 	return oldReply(raw)
+end
+
+-- ===== IA v2: monta script combinando modulos + responde mais =====
+local MODULES = {
+	esp = {keys = {"esp", "highlight", "ver jogador", "atravessa parede"}, code = [[
+-- MODULO ESP
+task.spawn(function()
+	while true do
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player and p.Character and not p.Character:FindFirstChild("MuseESP") then
+				local h = Instance.new("Highlight")
+				h.Name = "MuseESP"
+				h.FillColor = Color3.fromRGB(255,60,60)
+				h.FillTransparency = 0.5
+				h.Parent = p.Character
+			end
+		end
+		task.wait(1)
+	end
+end)]]},
+	fly = {keys = {"fly", "voar", "voo"}, code = [[
+-- MODULO FLY (botao na tela)
+task.spawn(function()
+	local RunService = game:GetService("RunService")
+	local ligado = true
+	local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+	local btn = Instance.new("TextButton", gui)
+	btn.Size = UDim2.fromOffset(110, 44)
+	btn.Position = UDim2.new(1, -130, 0.4, 0)
+	btn.Text = "FLY: ON"
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 15
+	btn.BackgroundColor3 = Color3.fromRGB(0,170,95)
+	btn.TextColor3 = Color3.fromRGB(255,255,255)
+	Instance.new("UICorner", btn)
+	btn.MouseButton1Click:Connect(function()
+		ligado = not ligado
+		btn.Text = ligado and "FLY: ON" or "FLY: OFF"
+	end)
+	RunService.RenderStepped:Connect(function()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if root and hum then
+			hum.PlatformStand = ligado
+			if ligado then
+				root.AssemblyLinearVelocity = workspace.CurrentCamera.CFrame:VectorToWorldSpace(Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z)) * 50
+			end
+		end
+	end)
+end)]]},
+	velocidade = {keys = {"velocidade", "speed", "correr rapido", "rapido"}, code = [[
+-- MODULO VELOCIDADE
+task.spawn(function()
+	while true do
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum.WalkSpeed = 50 end
+		task.wait(0.2)
+	end
+end)]]},
+	pulo = {keys = {"pulo", "jump", "pular alto"}, code = [[
+-- MODULO PULO ALTO
+task.spawn(function()
+	while true do
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum.JumpPower = 120 hum.UseJumpPower = true end
+		task.wait(0.2)
+	end
+end)]]},
+	noclip = {keys = {"noclip", "atravessar", "passar parede"}, code = [[
+-- MODULO NOCLIP
+task.spawn(function()
+	local RunService = game:GetService("RunService")
+	RunService.Stepped:Connect(function()
+		if player.Character then
+			for _, parte in ipairs(player.Character:GetDescendants()) do
+				if parte:IsA("BasePart") then parte.CanCollide = false end
+			end
+		end
+	end)
+end)]]},
+	hitbox = {keys = {"hitbox", "caixa"}, code = [[
+-- MODULO HITBOX (visual, so no seu cliente)
+task.spawn(function()
+	while true do
+		for _, p in ipairs(Players:GetPlayers()) do
+			local root = p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+			if root then
+				root.Size = Vector3.new(8, 8, 8)
+				root.Transparency = 0.7
+				root.CanCollide = false
+			end
+		end
+		task.wait(1)
+	end
+end)]]},
+	teleport = {keys = {"teleport", "tp ", "ir ate"}, code = [[
+-- MODULO TELEPORT pro jogador mais perto (botao)
+task.spawn(function()
+	local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+	local btn = Instance.new("TextButton", gui)
+	btn.Size = UDim2.fromOffset(110, 44)
+	btn.Position = UDim2.new(1, -130, 0.55, 0)
+	btn.Text = "TELEPORT"
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 14
+	btn.BackgroundColor3 = Color3.fromRGB(90,40,160)
+	btn.TextColor3 = Color3.fromRGB(255,255,255)
+	Instance.new("UICorner", btn)
+	btn.MouseButton1Click:Connect(function()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not root then return end
+		local melhor, dist = nil, 1e9
+		for _, p in ipairs(Players:GetPlayers()) do
+			local r = p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+			if r and (r.Position - root.Position).Magnitude < dist then
+				melhor, dist = r, (r.Position - root.Position).Magnitude
+			end
+		end
+		if melhor then root.CFrame = melhor.CFrame * CFrame.new(0, 0, 4) end
+	end)
+end)]]},
+	autoclick = {keys = {"auto click", "autoclick", "clicar sozinho", "bater sozinho"}, code = [[
+-- MODULO AUTO CLICK no botao PUNCH do jogo
+task.spawn(function()
+	local VIM = game:GetService("VirtualInputManager")
+	while true do
+		local pg = player:FindFirstChild("PlayerGui")
+		local touch = pg and pg:FindFirstChild("CBG_Touch")
+		local punch = touch and touch:FindFirstChild("PUNCH")
+		if punch then
+			local pos, size = punch.AbsolutePosition, punch.AbsoluteSize
+			pcall(function()
+				VIM:SendMouseButtonEvent(pos.X + size.X/2, pos.Y + size.Y/2, 0, true, game, 0)
+				task.wait(0.05)
+				VIM:SendMouseButtonEvent(pos.X + size.X/2, pos.Y + size.Y/2, 0, false, game, 0)
+			end)
+		end
+		task.wait(0.4)
+	end
+end)]]},
+}
+
+local replyV1 = museReply
+museReply = function(raw)
+	local t = norm(raw)
+	local querScript = t:find("cri") or t:find("gera") or t:find("faz") or t:find("monta") or t:find("script") or t:find("quero")
+	if querScript then
+		local escolhidos = {}
+		for nome, mod in pairs(MODULES) do
+			for _, k in ipairs(mod.keys) do
+				if t:find(k, 1, true) then
+					table.insert(escolhidos, nome)
+					break
+				end
+			end
+		end
+		if #escolhidos > 0 then
+			local info = scanGame()
+			local partes = {
+				"-- Script gerado pela Muse do Spider Hub",
+				"-- Jogo PlaceId: " .. tostring(info.place) .. " | Remotes: " .. #info.remotes .. " | Botoes: " .. #info.buttons,
+				"-- Modulos: " .. table.concat(escolhidos, ", "),
+				"local Players = game:GetService('Players')",
+				"local player = Players.LocalPlayer",
+			}
+			for _, nome in ipairs(escolhidos) do
+				table.insert(partes, MODULES[nome].code)
+			end
+			lastGenerated = table.concat(partes, "\n")
+			copyBtn.Visible = true
+			return "Analisei o jogo e montei script com: " .. table.concat(escolhidos, " + ")
+				.. " (" .. #lastGenerated .. " caracteres). Toca COPIAR SCRIPT GERADO e cola no executor. Da pra pedir varios juntos, tipo 'cria script de fly e esp'."
+		end
+	end
+	-- perguntas gerais novas
+	if t:find("quem") and (t:find("voce") or t:find("vc")) then
+		return "Sou a Muse embutida no Spider Hub da Ana. Respondo sobre o jogo, controlo o hub e crio scripts analisando os arquivos do jogo."
+	end
+	if t:find("melhor") and (t:find("peca") or t:find("estilo") or t:find("personagem")) then
+		return "Pra voce, Bishop: Light Lance teleporta atras e ignora block de frente. Queen e forte mas lenta. Pawn e o mais facil de comboar."
+	end
+	if t:find("ganhar") or t:find("vencer") then
+		return "Pra ganhar: nao troca soco de frente com ping alto, usa dash pra sair, guarda counter pra quem spamma, e ult so quando o alvo tiver sem dash."
+	end
+	return replyV1(raw)
 end
