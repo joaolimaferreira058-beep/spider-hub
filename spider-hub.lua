@@ -137,7 +137,7 @@ end)
 
 -- Janela
 local frame = Instance.new("Frame", gui)
-frame.Size = UDim2.fromOffset(420, 448)
+frame.Size = UDim2.fromOffset(420, 500)
 frame.AnchorPoint = Vector2.new(0.5, 0.5)
 frame.Position = UDim2.fromScale(0.5, 0.5)
 frame.BackgroundColor3 = BG
@@ -184,7 +184,7 @@ end)
 local uiScale = Instance.new("UIScale", frame)
 local function fit()
 	local vp = camera.ViewportSize
-	uiScale.Scale = math.min(0.85, (vp.X - 16) / 420, (vp.Y - 16) / 448)
+	uiScale.Scale = math.min(0.85, (vp.X - 16) / 420, (vp.Y - 16) / 500)
 end
 fit()
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
@@ -242,7 +242,7 @@ addClickAnim(lockBtn)
 
 local downBtn = Instance.new("TextButton", frame)
 downBtn.Size = UDim2.new(1, -24, 0, 48)
-downBtn.Position = UDim2.fromOffset(12, 124)
+downBtn.Position = UDim2.fromOffset(12, 176)
 downBtn.BackgroundColor3 = RED
 downBtn.BackgroundTransparency = 0.08
 downBtn.Text = ""
@@ -253,13 +253,13 @@ local downTitle = label(downBtn, "AUTO DOWNSLAM: OFF", UDim2.fromOffset(280, 24)
 label(downBtn, "Bate 3x no alvo que ele pula e derruba sozinho", UDim2.fromOffset(340, 18), UDim2.fromOffset(16, 27), Enum.Font.Gotham, 11, TEXT)
 addClickAnim(downBtn)
 
-local statusLabel = label(frame, "Alvo: nenhum", UDim2.new(1, -24, 0, 22), UDim2.fromOffset(14, 180), Enum.Font.GothamBold, 13, MUTED)
-local infoLabel = label(frame, "", UDim2.new(1, -24, 0, 20), UDim2.fromOffset(14, 202), Enum.Font.Gotham, 11, MUTED)
+local statusLabel = label(frame, "Alvo: nenhum", UDim2.new(1, -24, 0, 22), UDim2.fromOffset(14, 232), Enum.Font.GothamBold, 13, MUTED)
+local infoLabel = label(frame, "", UDim2.new(1, -24, 0, 20), UDim2.fromOffset(14, 254), Enum.Font.Gotham, 11, MUTED)
 
 -- Lista de jogadores
 local listBox = Instance.new("Frame", frame)
 listBox.Size = UDim2.new(1, -24, 0, 196)
-listBox.Position = UDim2.fromOffset(12, 228)
+listBox.Position = UDim2.fromOffset(12, 280)
 listBox.BackgroundColor3 = PANEL
 listBox.BackgroundTransparency = 0.18
 listBox.BorderSizePixel = 0
@@ -1368,10 +1368,10 @@ end
 
 -- ===== AIMLOCK discreto (sem controlar camera) =====
 local aimBtn = Instance.new("TextButton", frame)
-aimBtn.Size = UDim2.fromOffset(86, 30)
-aimBtn.Position = UDim2.new(1, -98, 0, 80)
+aimBtn.Size = UDim2.new(1, -24, 0, 44)
+aimBtn.Position = UDim2.fromOffset(12, 124)
 aimBtn.BackgroundColor3 = Color3.fromRGB(160, 90, 20)
-aimBtn.Text = "AIMLOCK"
+aimBtn.Text = "AIMLOCK: OFF"
 aimBtn.Font = Enum.Font.GothamBold
 aimBtn.TextSize = 12
 aimBtn.TextColor3 = TEXT
@@ -1382,7 +1382,7 @@ local aimOn = false
 aimBtn.MouseButton1Click:Connect(function()
 	aimOn = not aimOn
 	aimBtn.BackgroundColor3 = aimOn and Color3.fromRGB(0, 170, 95) or Color3.fromRGB(160, 90, 20)
-	aimBtn.Text = aimOn and "AIM: ON" or "AIMLOCK"
+	aimBtn.Text = aimOn and "AIMLOCK: ON" or "AIMLOCK: OFF"
 	if aimOn and not lockOn then setLock(true) end
 end)
 -- mira suave: gira o boneco pro alvo com forca extra, camera livre
@@ -1404,25 +1404,14 @@ RunService.RenderStepped:Connect(function(dt)
 	myRoot.AssemblyLinearVelocity = savedVel
 end)
 
--- ===== AIMBOT de volta, IA removida do topo =====
-chatBtn.Visible = false
-chatFrame.Visible = false
-aimBtn.Text = "AIMBOT"
-aimBtn.MouseButton1Click:Connect(function()
-	-- aimbot forte: camera mira direto no alvo
-	task.spawn(function()
-		while aimOn do
-			if lockOn and targetRoot then
-				local cam = workspace.CurrentCamera
-				cam.CameraType = Enum.CameraType.Scriptable
-				local _, myRoot = myParts()
-				if myRoot then
-					local pos = myRoot.Position - (targetRoot.Position - myRoot.Position).Unit * 12 + Vector3.new(0, 5, 0)
-					cam.CFrame = CFrame.lookAt(pos, targetRoot.Position + Vector3.new(0, 1.5, 0))
-				end
-			end
-			task.wait()
+
+-- aimlock sem alvo: trava sozinho no mais perto
+task.spawn(function()
+	while true do
+		task.wait(0.3)
+		if aimOn and (not lockOn or not target) then
+			setLock(true)
+			refreshList()
 		end
-		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
-	end)
+	end
 end)
