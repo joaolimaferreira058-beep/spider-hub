@@ -724,3 +724,200 @@ task.spawn(function()
 end)
 
 print("[SPIDER] lock-on pronto")
+
+-- ===== ASSISTENTE DENTRO DO HUB =====
+local chatBtn = Instance.new("TextButton", frame)
+chatBtn.Size = UDim2.fromOffset(86, 30)
+chatBtn.Position = UDim2.new(1, -98, 0, 44)
+chatBtn.BackgroundColor3 = Color3.fromRGB(90, 40, 160)
+chatBtn.Text = "MUSE"
+chatBtn.Font = Enum.Font.GothamBold
+chatBtn.TextSize = 13
+chatBtn.TextColor3 = TEXT
+chatBtn.ZIndex = 15
+corner(chatBtn, 9)
+addClickAnim(chatBtn)
+
+local chatFrame = Instance.new("Frame", gui)
+chatFrame.Size = UDim2.fromOffset(380, 460)
+chatFrame.Position = UDim2.new(0.5, -190, 0.5, -230)
+chatFrame.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
+chatFrame.BackgroundTransparency = 0.06
+chatFrame.Visible = false
+chatFrame.ZIndex = 40
+corner(chatFrame, 16)
+local chatStroke = Instance.new("UIStroke", chatFrame)
+chatStroke.Color = ACCENT
+chatStroke.Thickness = 2
+local chatScale = Instance.new("UIScale", chatFrame)
+chatScale.Scale = uiScale.Scale
+
+label(chatFrame, "MUSE - assistente do hub", UDim2.fromOffset(300, 26), UDim2.fromOffset(14, 8), Enum.Font.GothamBold, 16, TEXT).ZIndex = 41
+local chatClose = Instance.new("TextButton", chatFrame)
+chatClose.Size = UDim2.fromOffset(34, 30)
+chatClose.Position = UDim2.new(1, -44, 0, 6)
+chatClose.BackgroundColor3 = RED
+chatClose.Text = "X"
+chatClose.Font = Enum.Font.GothamBold
+chatClose.TextSize = 14
+chatClose.TextColor3 = TEXT
+chatClose.ZIndex = 42
+corner(chatClose, 9)
+
+local chatLog = Instance.new("ScrollingFrame", chatFrame)
+chatLog.Size = UDim2.new(1, -20, 1, -110)
+chatLog.Position = UDim2.fromOffset(10, 42)
+chatLog.BackgroundColor3 = Color3.fromRGB(16, 26, 20)
+chatLog.BackgroundTransparency = 0.2
+chatLog.BorderSizePixel = 0
+chatLog.ScrollBarThickness = 4
+chatLog.ZIndex = 41
+corner(chatLog, 10)
+local chatLayout = Instance.new("UIListLayout", chatLog)
+chatLayout.Padding = UDim.new(0, 6)
+chatLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local chatInput = Instance.new("TextBox", chatFrame)
+chatInput.Size = UDim2.new(1, -96, 0, 44)
+chatInput.Position = UDim2.new(0, 10, 1, -56)
+chatInput.BackgroundColor3 = Color3.fromRGB(24, 38, 30)
+chatInput.Text = ""
+chatInput.PlaceholderText = "Pergunta ou manda comando..."
+chatInput.Font = Enum.Font.Gotham
+chatInput.TextSize = 14
+chatInput.TextColor3 = TEXT
+chatInput.PlaceholderColor3 = MUTED
+chatInput.ClearTextOnFocus = false
+chatInput.ZIndex = 42
+corner(chatInput, 10)
+
+local chatSend = Instance.new("TextButton", chatFrame)
+chatSend.Size = UDim2.fromOffset(72, 44)
+chatSend.Position = UDim2.new(1, -82, 1, -56)
+chatSend.BackgroundColor3 = ACCENT
+chatSend.Text = "Enviar"
+chatSend.Font = Enum.Font.GothamBold
+chatSend.TextSize = 14
+chatSend.TextColor3 = Color3.fromRGB(5, 20, 12)
+chatSend.ZIndex = 42
+corner(chatSend, 10)
+addClickAnim(chatSend)
+
+local chatOrder = 0
+local function chatSay(who, text)
+	chatOrder = chatOrder + 1
+	local bubble = Instance.new("TextLabel", chatLog)
+	bubble.Size = UDim2.new(1, -12, 0, 0)
+	bubble.AutomaticSize = Enum.AutomaticSize.Y
+	bubble.BackgroundColor3 = who == "Voce" and Color3.fromRGB(20, 60, 40) or Color3.fromRGB(30, 30, 52)
+	bubble.BackgroundTransparency = 0.1
+	bubble.Text = who .. ": " .. text
+	bubble.Font = Enum.Font.Gotham
+	bubble.TextSize = 13
+	bubble.TextColor3 = TEXT
+	bubble.TextWrapped = true
+	bubble.TextXAlignment = Enum.TextXAlignment.Left
+	bubble.LayoutOrder = chatOrder
+	bubble.ZIndex = 42
+	corner(bubble, 9)
+	local pad = Instance.new("UIPadding", bubble)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingBottom = UDim.new(0, 6)
+	task.wait()
+	chatLog.CanvasSize = UDim2.new(0, 0, 0, chatLayout.AbsoluteContentSize.Y + 10)
+	chatLog.CanvasPosition = Vector2.new(0, 99999)
+end
+
+local function norm(t)
+	t = string.lower(t)
+	t = t:gsub("[áàâã]", "a"):gsub("[éê]", "e"):gsub("[í]", "i"):gsub("[óôõ]", "o"):gsub("[ú]", "u"):gsub("ç", "c")
+	return t
+end
+
+local KNOW = {
+	{keys = {"combo bishop", "combo do bishop", "bishop combo"}, ans = "Bishop: 3 socos > downslam > Diagonal (1) > Light Lance (2), que teleporta atras > Fianchetto (3) > Bishop Pair (4)."},
+	{keys = {"combo pawn", "combo do pawn"}, ans = "Pawn: 3 socos > Advance (1, quebra block) > Diagonal Strike (2) > Alien Gambit (3). En Passant (4) e counter, guarda pra quando atacarem."},
+	{keys = {"combo knight", "combo do knight"}, ans = "Knight: 3 socos > Outpost (1) > Hoof Strike (2) > Fork (4) > Knight's Leap (3)."},
+	{keys = {"combo rook", "combo do rook"}, ans = "Rook: 3 socos > Battering Ram (1) > Wall (2) > Tower Drop (3) > Open File (4)."},
+	{keys = {"combo queen", "combo do queen", "combo da queen"}, ans = "Queen: 3 socos > Queen's Move (1) > Eightfold Star (2, atravessa block) > Queen's Gambit (3) > Gilded Cage (4)."},
+	{keys = {"downslam", "derrubar"}, ans = "Downslam: 3 socos que acertam, pula e soca no ar 0,28s depois. Liga o AUTO DOWNSLAM que eu faco sozinha."},
+	{keys = {"block", "bloquear", "defesa"}, ans = "Block so protege de frente. Quebra de lado/costas e com block breaker: Advance do Pawn e Eightfold Star da Queen atravessam. Stomp tambem atravessa."},
+	{keys = {"counter"}, ans = "Counters: En Passant do Pawn (janela 0,6s) e Illusion do Stockfish. Nao ataca de frente quem ta esperando counter, finge que vai bater e espera."},
+	{keys = {"ult", "ultimate"}, ans = "Ult enche batendo. Bishop True Sniper, Pawn Promotion, Knight K-Nightmare, Rook THE ROOOOOK, Queen Empress. Alvo de ult vermelha no lock-on: corre ou dash."},
+	{keys = {"ping", "lag"}, ans = "Seu ping fica em torno de 250ms. O lock-on ja compensa mirando na frente do alvo. Evita trocar soco de frente, usa dash pra sair."},
+	{keys = {"oi", "ola", "eae"}, ans = "Oi, Ana. Pergunta de combo/counter ou manda comando: 'trava no dummy', 'liga downslam', 'desliga lock'."},
+	{keys = {"ajuda", "comandos", "o que voce faz"}, ans = "Comandos: trava no dummy / trava no (nome) / desliga lock / liga downslam / desliga downslam. Perguntas: combo bishop, counter, block, ult, downslam."},
+}
+
+local function museReply(raw)
+	local t = norm(raw)
+	if t:find("trava") and t:find("dummy") then
+		local dummies = workspace:FindFirstChild("Dummies")
+		local dummy = dummies and dummies:FindFirstChild("Dummy")
+		if dummy then
+			local r, h = dummy:FindFirstChild("HumanoidRootPart"), dummy:FindFirstChildOfClass("Humanoid")
+			if r and h then
+				setLock(true, {model = dummy, root = r, hum = h, dist = 0, aim = 1})
+				refreshList()
+				return "Travado no Dummy. So nele, nao troco sozinha."
+			end
+		end
+		return "Nao achei o Dummy aqui perto."
+	end
+	if t:find("trava") then
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player and (t:find(norm(p.Name), 1, true) or t:find(norm(p.DisplayName), 1, true)) then
+				local e = entryForPlayer(p)
+				if e then
+					setLock(true, e)
+					refreshList()
+					return "Travado em " .. p.DisplayName .. " (@" .. p.Name .. "). So nele."
+				end
+				return p.DisplayName .. " ta sem personagem agora."
+			end
+		end
+		return "Trava em quem? Fala o nome ou 'trava no dummy'."
+	end
+	if t:find("desliga") and (t:find("lock") or t:find("trava")) then
+		setLock(false)
+		return "Lock-on desligado."
+	end
+	if t:find("downslam") and t:find("liga") then
+		if not autoDown then autoDown = true downTitle.Text = "AUTO DOWNSLAM: ON" downBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 95) end
+		return "AUTO DOWNSLAM ligado. Bate 3x que eu derrubo."
+	end
+	if t:find("downslam") and t:find("desliga") then
+		if autoDown then autoDown = false downTitle.Text = "AUTO DOWNSLAM: OFF" downBtn.BackgroundColor3 = RED end
+		return "AUTO DOWNSLAM desligado."
+	end
+	for _, item in ipairs(KNOW) do
+		for _, k in ipairs(item.keys) do
+			if t:find(k, 1, true) then return item.ans end
+		end
+	end
+	return "Nao sei isso ainda. Tenta: combo bishop, counter, block, ult, ou comando tipo 'trava no dummy'."
+end
+
+local function sendChat()
+	local text = chatInput.Text
+	if text == "" then return end
+	chatInput.Text = ""
+	chatSay("Voce", text)
+	task.wait(0.25)
+	chatSay("Muse", museReply(text))
+end
+chatSend.MouseButton1Click:Connect(sendChat)
+chatInput.FocusLost:Connect(function(enter)
+	if enter then sendChat() end
+end)
+chatBtn.MouseButton1Click:Connect(function()
+	chatFrame.Visible = not chatFrame.Visible
+	if chatFrame.Visible and chatOrder == 0 then
+		chatSay("Muse", "Oi, Ana. Sou a assistente do hub. Pergunta de combo ou manda comando: 'trava no dummy', 'liga downslam'.")
+	end
+end)
+chatClose.MouseButton1Click:Connect(function()
+	chatFrame.Visible = false
+end)
