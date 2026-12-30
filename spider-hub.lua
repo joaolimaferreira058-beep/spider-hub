@@ -960,16 +960,16 @@ end)
 
 -- AUTO COMBO (estilos desbloqueados, sequencias do video de gameplay)
 local COMBOS = {
-	Pawn = {range = 8, seq = {"M1","M1","M1",2,"M1",1,"M1","M1",4,3},
-		desc = "M1 x3 > Diagonal Strike > M1 > Advance > M1 x2 > En Passant > Alien Gambit"},
+	Pawn = {range = 8, seq = {1,"M1","M1",2,"M1","M1",3},
+		desc = "Advance (quebra block) > M1 x2 > Diagonal Strike > M1 x2 > Alien Gambit. En Passant e counter, fora do combo"},
 	Knight = {range = 9, seq = {1,"M1","M1","M1",2,"M1",3,4},
 		desc = "Outpost > M1 x3 > Hoof Strike > M1 > Knight's Leap > Fork"},
-	Bishop = {range = 13, seq = {2,1,"M1","M1","M1",3,4},
-		desc = "Light Lance > Diagonal > M1 x3 > Fianchetto > Bishop Pair"},
+	Bishop = {range = 13, seq = {2,3,4},
+		desc = "Light Lance (ragdolla e teleporta atras) > Fianchetto > Bishop Pair"},
 	Rook = {range = 9, seq = {1,"M1","M1","M1",3,4},
 		desc = "Battering Ram > M1 x3 > Tower Drop > Open File (Wall fora, e defensiva)"},
-	Queen = {range = 10, seq = {4,"M1","M1","M1",1,2,3},
-		desc = "Gilded Cage > M1 x3 > Queen's Move > Eightfold Star > Queen's Gambit"},
+	Queen = {range = 10, seq = {2,"M1","M1","M1",4,1,3},
+		desc = "Eightfold Star (atravessa block) > M1 x3 > Gilded Cage > Queen's Move > Queen's Gambit"},
 }
 local STYLE_MARKERS = {
 	Pawn = {"Advance", "Diagonal Strike", "Alien Gambit", "En Passant"},
@@ -978,7 +978,11 @@ local STYLE_MARKERS = {
 	Rook = {"Battering Ram", "Tower Drop", "Open File"},
 	Queen = {"Gilded Cage", "Queen's Gambit"},
 }
+local PIECE_STYLE = {Bauer = "Pawn", Pferd = "Knight", Laeufer = "Bishop", Turm = "Rook", Dame = "Queen"}
 local function detectStyle()
+	local char = player.Character
+	local piece = char and char:GetAttribute("Piece")
+	if piece and PIECE_STYLE[piece] then return PIECE_STYLE[piece] end
 	local guiRoot = player:FindFirstChild("PlayerGui")
 	if not guiRoot then return nil end
 	local found = {}
@@ -1023,7 +1027,16 @@ local function pressKey(code)
 	end)
 end
 -- Acha o botao de uma skill pelo nome escrito nele (mobile)
+local function touchButton(name)
+	local guiRoot = player:FindFirstChild("PlayerGui")
+	local touch = guiRoot and guiRoot:FindFirstChild("CBG_Touch")
+	local btn = touch and touch:FindFirstChild(name)
+	if btn and btn.Visible then return btn end
+	return nil
+end
 local function findSkillButton(style, slot)
+	local exact = touchButton("Move" .. slot)
+	if exact then return exact end
 	local name = SKILL_NAMES[style] and SKILL_NAMES[style][slot]
 	local guiRoot = player:FindFirstChild("PlayerGui")
 	if not name or not guiRoot then return nil end
@@ -1047,6 +1060,8 @@ local function pressSkill(style, slot)
 end
 -- Botao de ataque (M1): maior botao no canto inferior direito, fora das skills
 local function findAttackButton(style)
+	local exact = touchButton("PUNCH")
+	if exact then return exact end
 	local guiRoot = player:FindFirstChild("PlayerGui")
 	if not guiRoot then return nil end
 	local vp = camera.ViewportSize
@@ -1123,7 +1138,12 @@ task.spawn(function()
 				for _, step in ipairs(combo.seq) do
 					if not autoCombo or not target or targetDown() then break end
 					-- alvo no chao: nao gasta skill, espera levantar
-					if target:GetAttribute("Slammed") then task.wait(0.6) end
+					if target:GetAttribute("Slammed") or target:GetAttribute("Down") then task.wait(0.6) end
+					-- alvo bloqueando: M1 de frente nao entra, espera ou usa quebra-block da sequencia
+					if step == "M1" and target:GetAttribute("Blocking") then
+						comboStatus.Text = "Status: alvo bloqueando, aguardando"
+						task.wait(0.5)
+					end
 					if step == "M1" then
 						if approach(combo.range) then clickM1(style) end
 						task.wait(0.42)
@@ -1164,7 +1184,7 @@ local defending = false
 local function doBlock()
 	if defending then return end
 	defending = true
-	local btn = findNamedButton({"block", "guard", "defend", "shield"})
+	local btn = touchButton("BLOCK") or findNamedButton({"block", "guard", "defend", "shield"})
 	if btn then
 		local pos, size = btn.AbsolutePosition, btn.AbsoluteSize
 		pcall(function()
@@ -1188,7 +1208,7 @@ local function doDash()
 	pcall(function()
 		VIM:SendKeyEvent(true, Enum.KeyCode.S, false, game)
 		task.wait(0.06)
-		local btn = findNamedButton({"dash", "evade", "evasive", "dodge"})
+		local btn = touchButton("DASH") or findNamedButton({"dash", "evade", "evasive", "dodge"})
 		if btn then tapButton(btn) else pressKey(Enum.KeyCode.Q) end
 		task.wait(0.18)
 		VIM:SendKeyEvent(false, Enum.KeyCode.S, false, game)
@@ -1216,7 +1236,9 @@ task.spawn(function()
 					lastSeenMoveAt = moveAt
 					if fresh and dist < 26 then threat = true end
 					local lm = tostring(target:GetAttribute("LastMove") or ""):lower()
-					if lm:find("ult") or lm:find("gambit") or lm:find("legacy") or lm:find("cage") or lm:find("drop") then
+					if lm:find("ult") or lm:find("gambit") or lm:find("legacy") or lm:find("cage") or lm:find("drop")
+						or lm:find("blackflash") or lm:find("deadlock") or lm:find("advance") or lm:find("vormarsch")
+						or lm:find("eightfold") or lm:find("acht") or lm:find("stomp") then
 						heavy = true
 					end
 				end
