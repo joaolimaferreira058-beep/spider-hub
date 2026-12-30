@@ -963,6 +963,20 @@ local function detectStyle()
 	return best
 end
 local KEY = {[1] = Enum.KeyCode.One, [2] = Enum.KeyCode.Two, [3] = Enum.KeyCode.Three, [4] = Enum.KeyCode.Four}
+local SKILL_NAMES = {
+	Pawn = {"Advance", "Diagonal Strike", "Alien Gambit", "En Passant"},
+	Knight = {"Outpost", "Hoof Strike", "Knight's Leap", "Fork"},
+	Bishop = {"Diagonal", "Light Lance", "Fianchetto", "Bishop Pair"},
+	Rook = {"Battering Ram", "Wall", "Tower Drop", "Open File"},
+	Queen = {"Queen's Move", "Eightfold Star", "Queen's Gambit", "Gilded Cage"},
+}
+local function tapAt(x, y)
+	pcall(function()
+		VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
+		task.wait(0.05)
+		VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
+	end)
+end
 local function pressKey(code)
 	pcall(function()
 		VIM:SendKeyEvent(true, code, false, game)
@@ -970,13 +984,62 @@ local function pressKey(code)
 		VIM:SendKeyEvent(false, code, false, game)
 	end)
 end
-local function clickM1()
-	pcall(function()
+-- Acha o botao de uma skill pelo nome escrito nele (mobile)
+local function findSkillButton(style, slot)
+	local name = SKILL_NAMES[style] and SKILL_NAMES[style][slot]
+	local guiRoot = player:FindFirstChild("PlayerGui")
+	if not name or not guiRoot then return nil end
+	for _, obj in ipairs(guiRoot:GetDescendants()) do
+		if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and obj.Text and obj.Text:find(name, 1, true) then
+			local btn = obj:IsA("TextButton") and obj or obj:FindFirstAncestorOfClass("GuiButton")
+			if btn and btn.Visible and btn.AbsoluteSize.X > 20 then return btn end
+			if obj.Visible and obj.AbsoluteSize.X > 20 then return obj end
+		end
+	end
+	return nil
+end
+local function pressSkill(style, slot)
+	local btn = findSkillButton(style, slot)
+	if btn then
+		local pos, size = btn.AbsolutePosition, btn.AbsoluteSize
+		tapAt(pos.X + size.X / 2, pos.Y + size.Y / 2)
+	else
+		pressKey(KEY[slot])
+	end
+end
+-- Botao de ataque (M1): maior botao no canto inferior direito, fora das skills
+local function findAttackButton(style)
+	local guiRoot = player:FindFirstChild("PlayerGui")
+	if not guiRoot then return nil end
+	local vp = camera.ViewportSize
+	local skillBtns = {}
+	for slot = 1, 4 do
+		local b = findSkillButton(style, slot)
+		if b then skillBtns[b] = true end
+	end
+	local best, bestScore = nil, -1
+	for _, obj in ipairs(guiRoot:GetDescendants()) do
+		if obj:IsA("GuiButton") and obj.Visible and not skillBtns[obj] then
+			local pos, size = obj.AbsolutePosition, obj.AbsoluteSize
+			local cx, cy = pos.X + size.X / 2, pos.Y + size.Y / 2
+			-- canto inferior direito, tamanho de botao de acao
+			if cx > vp.X * 0.55 and cy > vp.Y * 0.45 and size.X >= 44 and size.X <= 170 then
+				local score = size.X + (cx / vp.X) * 40 + (cy / vp.Y) * 40
+				if score > bestScore then best, bestScore = obj, score end
+			end
+		end
+	end
+	return best
+end
+local function clickM1(style)
+	local btn = findAttackButton(style)
+	if btn then
+		local pos, size = btn.AbsolutePosition, btn.AbsoluteSize
+		tapAt(pos.X + size.X / 2, pos.Y + size.Y / 2)
+	else
 		local vp = camera.ViewportSize
-		VIM:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, true, game, 0)
-		task.wait(0.05)
-		VIM:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, false, game, 0)
-	end)
+		tapAt(vp.X / 2, vp.Y / 2)
+	end
 end
 local function targetDown()
 	if not target then return true end
@@ -1024,10 +1087,10 @@ task.spawn(function()
 					-- alvo no chao: nao gasta skill, espera levantar
 					if target:GetAttribute("Slammed") then task.wait(0.6) end
 					if step == "M1" then
-						if approach(combo.range) then clickM1() end
+						if approach(combo.range) then clickM1(style) end
 						task.wait(0.42)
 					else
-						if approach(combo.range + 6) then pressKey(KEY[step]) end
+						if approach(combo.range + 6) then pressSkill(style, step) end
 						task.wait(0.85)
 					end
 				end
