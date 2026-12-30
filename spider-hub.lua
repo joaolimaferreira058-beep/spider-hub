@@ -11,6 +11,7 @@ local VIM = game:GetService("VirtualInputManager")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local hitboxOn, lockOn, antiLag, autoCombo = false, false, false, false
+local autoDefense, defenseMode = false, "AUTO"
 local hitboxSize, lockRange = 10, 80
 local original, applied = {}, {}
 local target, targetRoot, targetHum, highlight
@@ -304,7 +305,8 @@ end
 local hitboxTab = tabButton("HITBOX", 30)
 local lockTab = tabButton("LOCK-ON", 76)
 local comboTab = tabButton("COMBO", 122)
-local configTab = tabButton("CONFIG", 168)
+local defenseTab = tabButton("DEFESA", 168)
+local configTab = tabButton("CONFIG", 214)
 label(sidebar, "SPIDER HUB", UDim2.new(1, -16, 0, 18), UDim2.fromOffset(8, 280), Enum.Font.GothamBold, 10, MUTED, Enum.TextXAlignment.Center)
 label(sidebar, "hitbox + lock-on", UDim2.new(1, -16, 0, 16), UDim2.fromOffset(8, 296), Enum.Font.Gotham, 9, MUTED, Enum.TextXAlignment.Center)
 
@@ -317,9 +319,10 @@ local function page()
 	p.ZIndex = 11
 	return p
 end
-local hitboxPage, lockPage, comboPage, configPage = page(), page(), page(), page()
+local hitboxPage, lockPage, comboPage, defensePage, configPage = page(), page(), page(), page(), page()
 lockPage.Visible = false
 comboPage.Visible = false
+defensePage.Visible = false
 configPage.Visible = false
 
 local function toggleRow(parent, title, desc, y)
@@ -415,6 +418,39 @@ local comboSeqLabel = label(comboSeqBox, "-", UDim2.new(1, -28, 0, 56), UDim2.fr
 comboSeqLabel.TextWrapped = true
 comboSeqLabel.TextYAlignment = Enum.TextYAlignment.Top
 local comboStatus = label(comboPage, "Status: desligado", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(4, 274), Enum.Font.GothamBold, 12, MUTED)
+
+-- Aba DEFESA
+local defenseBtn = toggleRow(defensePage, "DEFESA AUTO", "Analisa o alvo e reage ao ataque com block ou dash.", 0)
+local defenseModeBox = panel(defensePage, UDim2.new(1, 0, 0, 84), UDim2.fromOffset(0, 84))
+label(defenseModeBox, "MODO DE REACAO", UDim2.fromOffset(220, 20), UDim2.fromOffset(14, 8), Enum.Font.GothamBold, 11, MUTED)
+local defenseModeBtns = {}
+for i, mode in ipairs({"BLOCK", "DASH", "AUTO"}) do
+	local b = Instance.new("TextButton", defenseModeBox)
+	b.Size = UDim2.new(0.333, -14, 0, 40)
+	b.Position = UDim2.new((i - 1) * 0.333, 10, 0, 34)
+	b.BackgroundColor3 = mode == "AUTO" and RED or PANEL2
+	b.Text = mode
+	b.TextColor3 = TEXT
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.AutoButtonColor = false
+	b.ZIndex = 13
+	corner(b, 10)
+	addClickAnim(b)
+	defenseModeBtns[mode] = b
+	b.MouseButton1Click:Connect(function()
+		defenseMode = mode
+		for m, btn in pairs(defenseModeBtns) do
+			btn.BackgroundColor3 = m == mode and RED or PANEL2
+		end
+	end)
+end
+local defenseInfoBox = panel(defensePage, UDim2.new(1, 0, 0, 96), UDim2.fromOffset(0, 178))
+label(defenseInfoBox, "COMO ELE LE O ALVO", UDim2.fromOffset(240, 20), UDim2.fromOffset(14, 8), Enum.Font.GothamBold, 11, MUTED)
+local defenseInfo = label(defenseInfoBox, "Ultimo golpe usado, animacao de ataque, velocidade vindo na sua direcao e distancia. AUTO: block de perto, dash se o golpe for pesado ou de longe.", UDim2.new(1, -28, 0, 58), UDim2.fromOffset(14, 32), Enum.Font.Gotham, 12, TEXT)
+defenseInfo.TextWrapped = true
+defenseInfo.TextYAlignment = Enum.TextYAlignment.Top
+local defenseStatus = label(defensePage, "Status: desligado", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(4, 284), Enum.Font.GothamBold, 12, MUTED)
 
 -- Aba CONFIG: presets nomeados + auto load
 local configBox = panel(configPage, UDim2.new(1, 0, 0, 96), UDim2.fromOffset(0, 0))
@@ -512,8 +548,9 @@ local function showTab(which)
 	hitboxPage.Visible = which == "hitbox"
 	lockPage.Visible = which == "lock"
 	comboPage.Visible = which == "combo"
+	defensePage.Visible = which == "defense"
 	configPage.Visible = which == "config"
-	for tab, name in pairs({[hitboxTab] = "hitbox", [lockTab] = "lock", [comboTab] = "combo", [configTab] = "config"}) do
+	for tab, name in pairs({[hitboxTab] = "hitbox", [lockTab] = "lock", [comboTab] = "combo", [defenseTab] = "defense", [configTab] = "config"}) do
 		local active = which == name
 		tab.BackgroundColor3 = active and RED or PANEL
 		tab.TextColor3 = active and TEXT or MUTED
@@ -522,6 +559,7 @@ end
 hitboxTab.MouseButton1Click:Connect(function() showTab("hitbox") end)
 lockTab.MouseButton1Click:Connect(function() showTab("lock") end)
 comboTab.MouseButton1Click:Connect(function() showTab("combo") end)
+defenseTab.MouseButton1Click:Connect(function() showTab("defense") end)
 configTab.MouseButton1Click:Connect(function() showTab("config") end)
 showTab("hitbox")
 
@@ -1104,6 +1142,120 @@ task.spawn(function()
 	end
 end)
 
+-- DEFESA AUTOMATICA: le o ataque do alvo e reage
+local function findNamedButton(words)
+	local guiRoot = player:FindFirstChild("PlayerGui")
+	if not guiRoot then return nil end
+	for _, obj in ipairs(guiRoot:GetDescendants()) do
+		if obj:IsA("GuiButton") and obj.Visible and obj.AbsoluteSize.X >= 36 then
+			local nm = obj.Name:lower()
+			for _, w in ipairs(words) do
+				if nm:find(w, 1, true) then return obj end
+			end
+		end
+	end
+	return nil
+end
+local function tapButton(btn)
+	local pos, size = btn.AbsolutePosition, btn.AbsoluteSize
+	tapAt(pos.X + size.X / 2, pos.Y + size.Y / 2)
+end
+local defending = false
+local function doBlock()
+	if defending then return end
+	defending = true
+	local btn = findNamedButton({"block", "guard", "defend", "shield"})
+	if btn then
+		local pos, size = btn.AbsolutePosition, btn.AbsoluteSize
+		pcall(function()
+			VIM:SendMouseButtonEvent(pos.X + size.X / 2, pos.Y + size.Y / 2, 0, true, game, 0)
+			task.wait(0.38)
+			VIM:SendMouseButtonEvent(pos.X + size.X / 2, pos.Y + size.Y / 2, 0, false, game, 0)
+		end)
+	else
+		pcall(function()
+			VIM:SendKeyEvent(true, Enum.KeyCode.F, false, game)
+			task.wait(0.38)
+			VIM:SendKeyEvent(false, Enum.KeyCode.F, false, game)
+		end)
+	end
+	defending = false
+end
+local function doDash()
+	if defending then return end
+	defending = true
+	-- dash pra tras/lado: segura S um instante e aperta dash
+	pcall(function()
+		VIM:SendKeyEvent(true, Enum.KeyCode.S, false, game)
+		task.wait(0.06)
+		local btn = findNamedButton({"dash", "evade", "evasive", "dodge"})
+		if btn then tapButton(btn) else pressKey(Enum.KeyCode.Q) end
+		task.wait(0.18)
+		VIM:SendKeyEvent(false, Enum.KeyCode.S, false, game)
+	end)
+	defending = false
+end
+defenseBtn.MouseButton1Click:Connect(function()
+	autoDefense = not autoDefense
+	setPill(defenseBtn, autoDefense)
+	defenseStatus.Text = autoDefense and "Status: vigiando alvo" or "Status: desligado"
+end)
+task.spawn(function()
+	local lastSeenMoveAt, lastReact = 0, 0
+	while true do
+		task.wait(0.05)
+		if autoDefense and target and targetRoot and targetHum and targetHum.Health > 0 then
+			local _, myRoot = myParts()
+			if myRoot then
+				local dist = (targetRoot.Position - myRoot.Position).Magnitude
+				local threat, heavy = false, false
+				-- sinal 1: atributo de ultimo golpe mudou agora
+				local moveAt = target:GetAttribute("LastMoveAt")
+				if type(moveAt) == "number" and moveAt ~= lastSeenMoveAt then
+					local fresh = math.abs(workspace:GetServerTimeNow() - moveAt) < 0.7 or (tick() - moveAt) < 0.7
+					lastSeenMoveAt = moveAt
+					if fresh and dist < 26 then threat = true end
+					local lm = tostring(target:GetAttribute("LastMove") or ""):lower()
+					if lm:find("ult") or lm:find("gambit") or lm:find("legacy") or lm:find("cage") or lm:find("drop") then
+						heavy = true
+					end
+				end
+				-- sinal 2: alvo vindo rapido na sua direcao (investida)
+				local toMe = (myRoot.Position - targetRoot.Position)
+				if dist > 4 and dist < 30 then
+					local vel = targetRoot.AssemblyLinearVelocity
+					local closing = vel:Dot(toMe.Unit)
+					if closing > 32 then threat, heavy = true, true end
+				end
+				-- sinal 3: animacao tocando com alvo colado e virado pra voce
+				if not threat and dist < 11 then
+					local look = targetRoot.CFrame.LookVector
+					if look:Dot(toMe.Unit) > 0.75 then
+						local animator = targetHum:FindFirstChildOfClass("Animator")
+						if animator then
+							for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+								if track.Speed > 0.6 and track.TimePosition < 0.35 and track.Length > 0.25 and track.Length < 2.5 then
+									threat = true
+									break
+								end
+							end
+						end
+					end
+				end
+				if threat and tick() - lastReact > 0.55 then
+					lastReact = tick()
+					local mode = defenseMode
+					if mode == "AUTO" then
+						mode = (heavy or dist > 16) and "DASH" or "BLOCK"
+					end
+					defenseStatus.Text = "Status: " .. mode .. " contra " .. target.Name
+					task.spawn(mode == "DASH" and doDash or doBlock)
+				end
+			end
+		end
+	end
+end)
+
 -- ANTI LAG
 local savedGraphics = nil
 local function applyAntiLag(on)
@@ -1173,6 +1325,8 @@ local function currentSettings()
 		lockAttacker = lockAttacker,
 		antiLag = antiLag,
 		autoCombo = autoCombo,
+		autoDefense = autoDefense,
+		defenseMode = defenseMode,
 	}
 end
 local function applySettings(cfg)
@@ -1195,6 +1349,16 @@ local function applySettings(cfg)
 	if cfg.autoCombo ~= nil and cfg.autoCombo ~= autoCombo then
 		autoCombo = cfg.autoCombo
 		setPill(comboBtn, autoCombo)
+	end
+	if cfg.defenseMode and defenseModeBtns[cfg.defenseMode] then
+		defenseMode = cfg.defenseMode
+		for m, btn in pairs(defenseModeBtns) do
+			btn.BackgroundColor3 = m == defenseMode and RED or PANEL2
+		end
+	end
+	if cfg.autoDefense ~= nil and cfg.autoDefense ~= autoDefense then
+		autoDefense = cfg.autoDefense
+		setPill(defenseBtn, autoDefense)
 	end
 	if cfg.hitboxOn ~= nil and cfg.hitboxOn ~= hitboxOn then
 		hitboxOn = cfg.hitboxOn
