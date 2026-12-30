@@ -685,7 +685,7 @@ local function doDownslam()
 			hum.Jump = true
 			pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end)
 		end
-		task.wait(0.22)
+		task.wait(0.28)
 		tapGui(punch)
 		task.wait(0.6)
 		downBusy = false
@@ -696,29 +696,30 @@ downBtn.MouseButton1Click:Connect(function()
 	downTitle.Text = autoDown and "AUTO DOWNSLAM: ON" or "AUTO DOWNSLAM: OFF"
 	downBtn.BackgroundColor3 = autoDown and Color3.fromRGB(0, 170, 95) or RED
 end)
--- Conta seus toques no PUNCH; no 3o, pula e derruba
+-- Conta golpes que ACERTARAM (CombatUntil muda a cada acerto); no 3o, downslam
 task.spawn(function()
-	local hits, lastHitAt, hooked = 0, 0, nil
+	local hits, lastHitAt, lastCombat = 0, 0, nil
 	while true do
-		task.wait(0.3)
-		local punch = touchBtn("PUNCH")
-		if punch and hooked ~= punch then
-			hooked = punch
-			punch.MouseButton1Click:Connect(function()
-				if not autoDown or downBusy or not lockOn or not target or not targetRoot then return end
+		task.wait(0.03)
+		local char = player.Character
+		local combat = char and char:GetAttribute("CombatUntil")
+		if combat and lastCombat and combat ~= lastCombat then
+			if autoDown and lockOn and target and targetRoot and not downBusy then
 				local _, myRoot = myParts()
 				local dist = myRoot and (targetRoot.Position - myRoot.Position).Magnitude or 99
-				if dist > 16 then hits = 0 return end
-				if tick() - lastHitAt > 1.8 then hits = 0 end
-				hits = hits + 1
-				lastHitAt = tick()
-				statusLabel.Text = "Downslam: " .. hits .. "/3 socos"
-				if hits >= 3 then
-					hits = 0
-					doDownslam()
+				if dist < 16 then
+					if tick() - lastHitAt > 2.2 then hits = 0 end
+					hits = hits + 1
+					lastHitAt = tick()
+					statusLabel.Text = "Downslam: " .. hits .. "/3 acertos"
+					if hits >= 3 then
+						hits = 0
+						doDownslam()
+					end
 				end
-			end)
+			end
 		end
+		lastCombat = combat
 	end
 end)
 
