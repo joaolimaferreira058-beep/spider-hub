@@ -608,7 +608,11 @@ RunService:BindToRenderStep("SpiderLockOn", Enum.RenderPriority.Last.Value, func
 	if dist < 0.5 then return end
 	local dir = flat.Unit
 	local desiredYaw = math.atan2(-dir.X, -dir.Z)
-	camYaw = angleLerp(camYaw, desiredYaw, 1 - math.exp(-12 * dt))
+	-- dash: camera acompanha rapido pra nao ficar pra tras no alvo
+	local mySpeed = Vector3.new(myRoot.AssemblyLinearVelocity.X, 0, myRoot.AssemblyLinearVelocity.Z).Magnitude
+	local evading = char and (char:GetAttribute("EvadeUntil") or 0) > os.time()
+	local camRate = (mySpeed > 30 or evading) and 32 or 12
+	camYaw = angleLerp(camYaw, desiredYaw, 1 - math.exp(-camRate * dt))
 	local back = Vector3.new(math.sin(camYaw), 0, math.cos(camYaw))
 	local camDist = math.clamp(dist * 0.7, 11, 16)
 	local headPos = myRoot.Position + Vector3.new(0, 2, 0)
@@ -622,10 +626,10 @@ RunService:BindToRenderStep("SpiderLockOn", Enum.RenderPriority.Last.Value, func
 	camera.CFrame = CFrame.lookAt(camPos, Vector3.new(tPos.X, aimY, tPos.Z))
 	myHum.AutoRotate = false
 	local myVel = myRoot.AssemblyLinearVelocity
-	if Vector3.new(myVel.X, 0, myVel.Z).Magnitude < 35 and myHum.WalkSpeed > 0 then
+	if myHum.WalkSpeed > 0 then
 		local look = myRoot.CFrame.LookVector
 		local currentYaw = math.atan2(-look.X, -look.Z)
-		local newYaw = angleLerp(currentYaw, desiredYaw, 1 - math.exp(-16 * dt))
+		local newYaw = angleLerp(currentYaw, desiredYaw, 1 - math.exp(-((mySpeed > 30 or evading) and 30 or 16) * dt))
 		local savedVel, savedAng = myRoot.AssemblyLinearVelocity, myRoot.AssemblyAngularVelocity
 		myRoot.CFrame = CFrame.new(myRoot.Position) * CFrame.Angles(0, newYaw, 0)
 		myRoot.AssemblyLinearVelocity, myRoot.AssemblyAngularVelocity = savedVel, savedAng
