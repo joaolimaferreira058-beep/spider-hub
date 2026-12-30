@@ -1371,7 +1371,7 @@ local aimBtn = Instance.new("TextButton", frame)
 aimBtn.Size = UDim2.new(1, -24, 0, 44)
 aimBtn.Position = UDim2.fromOffset(12, 124)
 aimBtn.BackgroundColor3 = Color3.fromRGB(160, 90, 20)
-aimBtn.Text = "AIMLOCK: OFF"
+aimBtn.Text = "AIMBOT: OFF"
 aimBtn.Font = Enum.Font.GothamBold
 aimBtn.TextSize = 12
 aimBtn.TextColor3 = TEXT
@@ -1382,7 +1382,7 @@ local aimOn = false
 aimBtn.MouseButton1Click:Connect(function()
 	aimOn = not aimOn
 	aimBtn.BackgroundColor3 = aimOn and Color3.fromRGB(0, 170, 95) or Color3.fromRGB(160, 90, 20)
-	aimBtn.Text = aimOn and "AIMLOCK: ON" or "AIMLOCK: OFF"
+	aimBtn.Text = aimOn and "AIMBOT: ON" or "AIMBOT: OFF"
 	if aimOn and not lockOn then setLock(true) end
 end)
 -- mira suave: gira o boneco pro alvo com forca extra, camera livre
@@ -1413,5 +1413,23 @@ task.spawn(function()
 			setLock(true)
 			refreshList()
 		end
+	end
+end)
+
+-- AIMBOT forte de camera
+task.spawn(function()
+	while true do
+		if aimOn and lockOn and targetRoot then
+			local cam = workspace.CurrentCamera
+			cam.CameraType = Enum.CameraType.Scriptable
+			local _, myRoot = myParts()
+			if myRoot then
+				local pos = myRoot.Position - (targetRoot.Position - myRoot.Position).Unit * 12 + Vector3.new(0, 5, 0)
+				cam.CFrame = CFrame.lookAt(pos, targetRoot.Position + Vector3.new(0, 1.5, 0))
+			end
+		elseif workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable then
+			workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+		end
+		task.wait()
 	end
 end)
