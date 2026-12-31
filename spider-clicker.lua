@@ -17,8 +17,8 @@ local gravando = false
 getgenv().DISABLE_RAYFIELD_REQUESTS = true
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
 local Window = Rayfield:CreateWindow({
-	Name = "SPIDER CLICKER v2",
-	LoadingTitle = "SPIDER CLICKER v2",
+	Name = "SPIDER CLICKER v3",
+	LoadingTitle = "SPIDER CLICKER v3",
 	LoadingSubtitle = "by Ana",
 	ConfigurationSaving = {Enabled = false},
 	KeySystem = false,
@@ -47,6 +47,8 @@ toggleRay("AUTO BAU", "chests", estado)
 toggleRay("AUTO RODA", "spin", estado)
 toggleRay("AUTO OVO", "egg", estado)
 toggleRay("AUTO EQUIP BEST", "equipbest", estado)
+toggleRay("AUTO PESCA", "pesca", estado)
+toggleRay("AUTO UPGRADES (gasta gems)", "upgrades", estado)
 Tab:CreateSection("Correcao")
 Tab:CreateButton({
 	Name = "GRAVAR ACAO",
@@ -111,7 +113,7 @@ local function loop(chave, espera, acao)
 	end)
 end
 
-loop("click", 0.15, function() disparar("Click") end)
+loop("click", 0.15, function() local r = remote("Click") if r then pcall(function() r:FireServer(true) end) end end)
 loop("rebirth", 5, function() disparar("Rebirth") end)
 loop("daily", 60, function() disparar("Daily") end)
 loop("achievements", 30, function() disparar("Achievements") end)
@@ -144,6 +146,45 @@ loop("equipbest", 15, function()
 			setStatus("Executor sem firesignal: equip best nao funciona.")
 		end
 	end)
+end)
+
+
+-- Comandos reais da gravacao dela (2026-12-31): Upgrade(nome), FishingRod Cast/Bite/Catch/Reel
+local UPGRADES = {"MoreClicks", "MoreGems", "LuckMultiplier", "RebirthButtons",
+	"PetStorage", "CriticalClickChance", "FasterEggHatch", "EggOpen", "PetEquip"}
+task.spawn(function()
+	while true do
+		if estado.upgrades then
+			for _, nome in ipairs(UPGRADES) do
+				if not estado.upgrades then break end
+				local r = remote("Upgrade")
+				if r then pcall(function() r:FireServer(nome) end) end
+				setStatus("Upgrade tentado: " .. nome)
+				task.wait(1.5)
+			end
+		end
+		task.wait(1)
+	end
+end)
+task.spawn(function()
+	while true do
+		if estado.pesca then
+			local r = remote("FishingRod")
+			if r then
+				pcall(function() r:FireServer("Cast", -116.06585693359375, -9.575423240661621, -127.0596923828125) end)
+				setStatus("Pesca: lancou a isca")
+				task.wait(4)
+				if estado.pesca then pcall(function() r:FireServer("Bite") end) end
+				task.wait(1)
+				if estado.pesca then pcall(function() r:FireServer("Catch", 1.5) end) end
+				task.wait(2)
+				if estado.pesca then pcall(function() r:FireServer("Reel") end) end
+				setStatus("Pesca: recolheu, lancando de novo")
+				task.wait(1)
+			end
+		end
+		task.wait(0.5)
+	end
 end)
 
 -- status com os numeros reais do leaderstats
