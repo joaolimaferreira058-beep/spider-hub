@@ -135,7 +135,173 @@ end
 
 return table.concat(out, "\n")
 end
--- GUI dark RGB com animacao de clique
+
+-- ===== DEX: dump completo da arvore que o cliente enxerga =====
+local function valorStr(v)
+	local t = typeof(v)
+	if t == "string" then return string.format("%q", v)
+	elseif t == "Instance" then return "<" .. v.ClassName .. " " .. v:GetFullName() .. ">"
+	elseif t == "table" then
+		local partes = {}
+		for k, val in pairs(v) do table.insert(partes, tostring(k) .. "=" .. valorStr(val)) end
+		return "{" .. table.concat(partes, ", ") .. "}"
+	else return tostring(v) end
+end
+
+local PROPS = {
+	"Value", "Text", "Image", "Visible", "Enabled", "Health", "MaxHealth",
+	"WalkSpeed", "JumpPower", "JumpHeight", "Position", "Size", "CFrame",
+	"Anchored", "CanCollide", "Transparency", "Color", "Material",
+	"SoundId", "Playing", "Volume", "AnimationId", "Texture", "MeshId",
+	"Source", "Disabled", "Archivable", "Locked", "PrimaryPart",
+	"DisplayName", "UserId", "AccountAge", "Team", "Neutral",
+	"Brightness", "ClockTime", "Ambient", "Gravity", "FallenPartsDestroyHeight",
+	"PlaceholderText", "MaxLength", "LayoutOrder", "ZIndex", "Active",
+	"AutoButtonColor", "Selectable", "Draggable", "ResetOnSpawn",
+	"HumanoidStateType", "RigType", "DisplayDistanceType", "HealthDisplayType",
+}
+
+local function dumpDex()
+	local out = {}
+	local function add(s) table.insert(out, s) end
+	add("SPIDER DEX - dump completo")
+	add("Jogo: " .. game.Name .. " | PlaceId: " .. game.PlaceId .. " | JobId: " .. tostring(game.JobId))
+	add("Jogador: " .. player.DisplayName .. " (@" .. player.Name .. ", UserId " .. player.UserId .. ")")
+	add("Data: " .. os.date("%Y-%m-%d %H:%M:%S"))
+	local decompila = typeof(decompile) == "function"
+	add("Executor decompila scripts: " .. (decompila and "SIM" or "NAO"))
+	add("")
+	local total, scriptsLidos = 0, 0
+	local LIMITE = 80000
+	local servicos = {}
+	for _, s in ipairs(game:GetChildren()) do table.insert(servicos, s) end
+	for _, servico in ipairs(servicos) do
+		local ok, descendentes = pcall(function() return servico:GetDescendants() end)
+		if ok then
+			add("===== " .. servico.Name .. " (" .. servico.ClassName .. ") - " .. #descendentes .. " objetos =====")
+			for _, obj in ipairs(descendentes) do
+				total = total + 1
+				if total > LIMITE then
+					add("... LIMITE DE " .. LIMITE .. " OBJETOS ATINGIDO, resto cortado")
+					break
+				end
+				local linha = obj:GetFullName() .. " [" .. obj.ClassName .. "]"
+				local extras = {}
+				for _, prop in ipairs(PROPS) do
+					local okP, v = pcall(function() return obj[prop] end)
+					if okP and v ~= nil and prop ~= "Source" then
+						if typeof(v) ~= "boolean" or v == true then
+							table.insert(extras, prop .. "=" .. valorStr(v))
+						end
+					end
+				end
+				local okA, attrs = pcall(function() return obj:GetAttributes() end)
+				if okA and attrs then
+					for k, v in pairs(attrs) do table.insert(extras, "@" .. k .. "=" .. valorStr(v)) end
+				end
+				if #extras > 0 then linha = linha .. " | " .. table.concat(extras, " | ") end
+				add(linha)
+				if obj:IsA("LuaSourceContainer") then
+					scriptsLidos = scriptsLidos + 1
+					if decompila and scriptsLidos <= 300 then
+						local okD, codigo = pcall(decompile, obj)
+						if okD and type(codigo) == "string" and #codigo > 0 then
+							add("----- CODIGO DE " .. obj:GetFullName() .. " (" .. #codigo .. " chars) -----")
+							add(codigo:sub(1, 20000))
+							add("----- FIM DO CODIGO -----")
+						else
+							add("(sem codigo: decompile falhou ou script do servidor)")
+						end
+					elseif obj:IsA("Script") and not obj:IsA("LocalScript") then
+						add("(script do servidor: codigo nao existe no celular)")
+					end
+				end
+			end
+			add("")
+		end
+	end
+	add("TOTAL: " .. total .. " objetos, " .. scriptsLidos .. " scripts encontrados")
+	return table.concat(out, "\n")
+end
+
+-- ===== GRAVADOR: registra remotes, cliques e atributos em tempo real =====
+local gravandoTudo = false
+local gravacao = {}
+local inicioGravacao = 0
+local function registrar(texto)
+	if not gravandoTudo then return end
+	if #gravacao >= 5000 then return end
+	table.insert(gravacao, string.format("[%6.2fs] %s", tick() - inicioGravacao, texto))
+end
+
+local hookInstalado = false
+local function instalarHook()
+	if hookInstalado then return true end
+	if not (hookmetamethod and getnamecallmethod) then return false end
+	local antigo
+	antigo = hookmetamethod(game, "__namecall", function(self, ...)
+		local metodo = getnamecallmethod()
+		if gravandoTudo and (metodo == "FireServer" or metodo == "InvokeServer"
+			or metodo == "Fire" or metodo == "Invoke") then
+			local args = {...}
+			local partes = {}
+			for i, a in ipairs(args) do partes[i] = valorStr(a) end
+			local okNome, nome = pcall(function() return self:GetFullName() end)
+			registrar(metodo .. " -> " .. (okNome and nome or tostring(self))
+				.. " (" .. table.concat(partes, ", ") .. ")")
+		end
+		return antigo(self, ...)
+	end)
+	hookInstalado = true
+	return true
+end
+
+local conexoesGravacao = {}
+local function iniciarGravacaoTudo()
+	gravacao = {}
+	inicioGravacao = tick()
+	gravandoTudo = true
+	instalarHook()
+	-- cliques em todos os botoes da tela
+	local pg = player:FindFirstChild("PlayerGui")
+	if pg then
+		for _, obj in ipairs(pg:GetDescendants()) do
+			if obj:IsA("GuiButton") then
+				table.insert(conexoesGravacao, obj.MouseButton1Click:Connect(function()
+					registrar("CLIQUE -> " .. obj:GetFullName()
+						.. (obj:IsA("TextButton") and (" texto=" .. string.format("%q", obj.Text)) or ""))
+				end))
+			end
+		end
+	end
+	-- atributos do personagem mudando
+	local char = player.Character
+	if char then
+		for nome in pairs(char:GetAttributes()) do
+			table.insert(conexoesGravacao, char:GetAttributeChangedSignal(nome):Connect(function()
+				registrar("ATRIBUTO " .. nome .. " = " .. valorStr(char:GetAttribute(nome)))
+			end))
+		end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			table.insert(conexoesGravacao, hum.HealthChanged:Connect(function(hp)
+				registrar("VIDA = " .. math.floor(hp))
+			end))
+		end
+	end
+	registrar("GRAVACAO INICIADA em " .. game.Name .. " (PlaceId " .. game.PlaceId .. ")")
+end
+
+local function pararGravacaoTudo()
+	registrar("GRAVACAO PARADA - " .. #gravacao .. " eventos")
+	gravandoTudo = false
+	for _, c in ipairs(conexoesGravacao) do pcall(function() c:Disconnect() end) end
+	conexoesGravacao = {}
+	return "SPIDER GRAVACAO - tudo que aconteceu\n" .. table.concat(gravacao, "\n")
+end
+
+
+-- GUI: Rayfield normal
 local RunService = game:GetService("RunService")
 local pg2 = player:WaitForChild("PlayerGui")
 if pg2:FindFirstChild("SpiderAnalisador") then pg2.SpiderAnalisador:Destroy() end
@@ -151,6 +317,12 @@ local Window = Rayfield:CreateWindow({
 	KeySystem = false,
 })
 local Tab = Window:CreateTab("Main")
+local ultimoTexto = nil
+local function guardarECopiar(texto, arquivo)
+	ultimoTexto = texto
+	if writefile then pcall(writefile, arquivo, texto) end
+	if setclipboard then pcall(setclipboard, texto) end
+end
 local statusLabel = Tab:CreateLabel("Pronto.")
 local function setStatus(texto)
 	pcall(function() statusLabel:Set(tostring(texto)) end)
@@ -172,8 +344,7 @@ Tab:CreateButton({
 		task.spawn(function()
 			local ok, texto = pcall(analisar)
 			if ok then
-				if writefile then pcall(writefile, "spider-analise.txt", texto) end
-				if setclipboard then pcall(setclipboard, texto) end
+				guardarECopiar(texto, "spider-analise.txt")
 				setStatus("Pronto! Analise copiada. Cola pra Muse.")
 				Rayfield:Notify({Title = "SPIDER ANALISADOR", Content = "Analise copiada.", Duration = 4})
 			else
@@ -182,4 +353,51 @@ Tab:CreateButton({
 		end)
 	end,
 })
-setStatus("Analisa tudo do jogo: remotes, botoes, NPCs, jogadores e atributos.")
+
+Tab:CreateSection("DEX completo")
+Tab:CreateButton({
+	Name = "DUMP DEX COMPLETO (todos os arquivos)",
+	Callback = function()
+		setStatus("Gerando dump de tudo... pode demorar e travar um pouco.")
+		task.spawn(function()
+			local ok, texto = pcall(dumpDex)
+			if ok then
+				guardarECopiar(texto, "spider-dex.txt")
+				setStatus("Dump pronto e copiado (" .. #texto .. " caracteres). Cola pra Muse.")
+				Rayfield:Notify({Title = "SPIDER DEX", Content = "Dump completo copiado.", Duration = 4})
+			else
+				setStatus("Erro no dump: " .. tostring(texto))
+			end
+		end)
+	end,
+})
+Tab:CreateSection("Gravador")
+Tab:CreateToggle({
+	Name = "GRAVAR TUDO (remotes, cliques, atributos)",
+	CurrentValue = false,
+	Flag = "gravar",
+	Callback = function(v)
+		if v then
+			iniciarGravacaoTudo()
+			setStatus("Gravando tudo... joga normal e desliga pra parar.")
+		else
+			local texto = pararGravacaoTudo()
+			guardarECopiar(texto, "spider-gravacao.txt")
+			setStatus("Gravacao parada e copiada (" .. #texto .. " caracteres). Cola pra Muse.")
+			Rayfield:Notify({Title = "SPIDER GRAVADOR", Content = "Gravacao copiada.", Duration = 4})
+		end
+	end,
+})
+Tab:CreateSection("Copiar")
+Tab:CreateButton({
+	Name = "COPIAR DE NOVO (ultimo resultado)",
+	Callback = function()
+		if ultimoTexto and setclipboard then
+			pcall(setclipboard, ultimoTexto)
+			setStatus("Copiado de novo (" .. #ultimoTexto .. " caracteres).")
+		else
+			setStatus("Nada gerado ainda. Analisa, faz o dump ou grava primeiro.")
+		end
+	end,
+})
+setStatus("Analisa, faz dump DEX completo ou grava tudo. Resultado copia sozinho e tem botao COPIAR. remotes, botoes, NPCs, jogadores e atributos.")
