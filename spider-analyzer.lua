@@ -85,6 +85,54 @@ add("")
 add("--- ATRIBUTOS DO JOGO ---")
 add("game" .. attrs(game))
 add("workspace" .. attrs(workspace))
+
+add("")
+add("--- TODOS OS ARQUIVOS: contagem por tipo ---")
+local tipos = {}
+local scripts = {}
+local valores = {}
+local prompts = {}
+for _, nomeSvc in ipairs({"Workspace","ReplicatedStorage","StarterGui","StarterPack","Lighting","SoundService"}) do
+	local ok, svc = pcall(function() return game:GetService(nomeSvc) end)
+	if ok and svc then
+		local desc = svc:GetDescendants()
+		for i = 1, math.min(#desc, 30000) do
+			local d = desc[i]
+			tipos[d.ClassName] = (tipos[d.ClassName] or 0) + 1
+			if (d:IsA("LocalScript") or d:IsA("ModuleScript") or d:IsA("Script")) and #scripts < 200 then
+				table.insert(scripts, d.ClassName .. " " .. d:GetFullName())
+			elseif d:IsA("ValueBase") and #valores < 200 then
+				table.insert(valores, d:GetFullName() .. "=" .. tostring(d.Value))
+			elseif (d:IsA("ProximityPrompt") or d:IsA("ClickDetector")) and #prompts < 100 then
+				table.insert(prompts, d.ClassName .. " " .. d:GetFullName())
+			end
+		end
+	end
+end
+local listaTipos = {}
+for k, v in pairs(tipos) do table.insert(listaTipos, {k, v}) end
+table.sort(listaTipos, function(a, b) return a[2] > b[2] end)
+for _, t in ipairs(listaTipos) do add(t[1] .. ": " .. t[2]) end
+add("")
+add("--- SCRIPTS DO JOGO (nomes e caminhos) ---")
+for _, x in ipairs(scripts) do add(x) end
+add("")
+add("--- VALORES (dinheiro, nivel, etc) ---")
+for _, x in ipairs(valores) do add(x) end
+add("")
+add("--- PROMPTS E CLICKS ---")
+for _, x in ipairs(prompts) do add(x) end
+add("")
+add("--- ESTRUTURA DO WORKSPACE (pastas e modelos) ---")
+for _, d in ipairs(workspace:GetChildren()) do
+	add(d.ClassName .. " Workspace." .. d.Name .. " (" .. #d:GetDescendants() .. " objetos dentro)" .. attrs(d))
+end
+add("")
+add("--- ESTRUTURA DO REPLICATEDSTORAGE ---")
+for _, d in ipairs(rs:GetChildren()) do
+	add(d.ClassName .. " ReplicatedStorage." .. d.Name .. " (" .. #d:GetDescendants() .. " objetos dentro)" .. attrs(d))
+end
+
 return table.concat(out, "\n")
 end
 -- GUI dark RGB com animacao de clique
