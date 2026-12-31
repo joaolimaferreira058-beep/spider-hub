@@ -1,6 +1,7 @@
 -- SPIDER ANALISADOR UNIVERSAL: varre tudo do jogo e copia relatorio
 local Players = game:GetService("Players")
 local player = Players.LocalPlayer
+local function analisar()
 local out = {}
 local function add(s) table.insert(out, s) end
 local function attrs(inst)
@@ -80,22 +81,84 @@ add("")
 add("--- ATRIBUTOS DO JOGO ---")
 add("game" .. attrs(game))
 add("workspace" .. attrs(workspace))
-local texto = table.concat(out, "\n")
-if writefile then pcall(writefile, "spider-analise.txt", texto) end
-if setclipboard then pcall(setclipboard, texto) end
+return table.concat(out, "\n")
+end
+-- GUI dark RGB com animacao de clique
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local pg2 = player:WaitForChild("PlayerGui")
+if pg2:FindFirstChild("SpiderAnalisador") then pg2.SpiderAnalisador:Destroy() end
 local gui = Instance.new("ScreenGui")
-gui.Name = "SpiderAnalise"
+gui.Name = "SpiderAnalisador"
 gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
-local btn = Instance.new("TextButton", gui)
-btn.Size = UDim2.fromOffset(320, 54)
-btn.Position = UDim2.new(0.5, -160, 0, 60)
-btn.BackgroundColor3 = Color3.fromRGB(0, 140, 80)
-btn.Text = "ANALISE COPIADA! Cola pra Muse"
-btn.Font = Enum.Font.GothamBold
-btn.TextSize = 16
-btn.TextColor3 = Color3.new(1, 1, 1)
-Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 12)
-btn.MouseButton1Click:Connect(function() gui:Destroy() end)
-task.delay(8, function() if gui.Parent then gui:Destroy() end end)
-print(texto)
+gui.Parent = pg2
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.fromOffset(300, 210)
+frame.Position = UDim2.new(0.5, -150, 0.5, -105)
+frame.BackgroundColor3 = Color3.fromRGB(12, 14, 18)
+frame.BackgroundTransparency = 0.08
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 16)
+local stroke = Instance.new("UIStroke", frame)
+stroke.Thickness = 2.5
+local titulo = Instance.new("TextLabel", frame)
+titulo.Size = UDim2.new(1, 0, 0, 44)
+titulo.BackgroundTransparency = 1
+titulo.Text = "SPIDER ANALISADOR"
+titulo.Font = Enum.Font.GothamBlack
+titulo.TextSize = 19
+titulo.TextColor3 = Color3.new(1, 1, 1)
+local status = Instance.new("TextLabel", frame)
+status.Size = UDim2.new(1, -24, 0, 40)
+status.Position = UDim2.fromOffset(12, 48)
+status.BackgroundTransparency = 1
+status.Text = "Analisa tudo do jogo: remotes, botoes, NPCs, jogadores e atributos."
+status.Font = Enum.Font.Gotham
+status.TextSize = 13
+status.TextColor3 = Color3.fromRGB(180, 190, 200)
+status.TextWrapped = true
+local function botao(texto, y, cor)
+	local b = Instance.new("TextButton", frame)
+	b.Size = UDim2.new(1, -24, 0, 48)
+	b.Position = UDim2.fromOffset(12, y)
+	b.BackgroundColor3 = cor
+	b.Text = texto
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 16
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.AutoButtonColor = false
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
+	b.MouseButton1Down:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.08), {Size = UDim2.new(1, -36, 0, 42), Position = UDim2.fromOffset(18, y + 3)}):Play()
+	end)
+	b.MouseButton1Up:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.15, Enum.EasingStyle.Back), {Size = UDim2.new(1, -24, 0, 48), Position = UDim2.fromOffset(12, y)}):Play()
+	end)
+	return b
+end
+local analisarBtn = botao("ANALISAR TUDO", 96, Color3.fromRGB(0, 150, 90))
+local fecharBtn = botao("FECHAR", 152, Color3.fromRGB(150, 40, 50))
+analisarBtn.MouseButton1Click:Connect(function()
+	status.Text = "Analisando..."
+	task.spawn(function()
+		local ok, texto = pcall(analisar)
+		if ok then
+			if writefile then pcall(writefile, "spider-analise.txt", texto) end
+			if setclipboard then pcall(setclipboard, texto) end
+			status.Text = "Pronto! Analise copiada. Cola pra Muse."
+			analisarBtn.Text = "ANALISAR DE NOVO"
+		else
+			status.Text = "Erro: " .. tostring(texto)
+		end
+	end)
+end)
+fecharBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
+-- borda RGB girando
+task.spawn(function()
+	while gui.Parent do
+		stroke.Color = Color3.fromHSV((tick() * 0.15) % 1, 1, 1)
+		task.wait()
+	end
+end)
+-- entrada animada
+frame.Position = UDim2.new(0.5, -150, 0.5, -60)
+TweenService:Create(frame, TweenInfo.new(0.35, Enum.EasingStyle.Back), {Position = UDim2.new(0.5, -150, 0.5, -105)}):Play()
