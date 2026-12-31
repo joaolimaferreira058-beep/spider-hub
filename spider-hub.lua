@@ -130,20 +130,24 @@ local function watchHealth(char)
 	local hum = char:WaitForChild("Humanoid", 5)
 	if not hum then return end
 	lastHealth = hum.Health
+	-- so conta como ataque se o LastHitBy MUDAU agora (golpe em voce),
+	-- nao um atacante velho guardado nem briga de outras pessoas perto
+	local ultimoAtacanteId, ultimoGolpeEm = char:GetAttribute("LastHitBy"), 0
+	char:GetAttributeChangedSignal("LastHitBy"):Connect(function()
+		ultimoAtacanteId = char:GetAttribute("LastHitBy")
+		ultimoGolpeEm = tick()
+	end)
 	hum.HealthChanged:Connect(function(hp)
 		if hp < lastHealth and hp > 0 then
-			-- foi atacada: liga o aimbot travado em quem bateu
-			local atacanteId = char:GetAttribute("LastHitBy")
-			local atacante = atacanteId and Players:GetPlayerByUserId(atacanteId)
+			local golpeRecente = tick() - ultimoGolpeEm < 1.5
+			local atacante = golpeRecente and ultimoAtacanteId
+				and Players:GetPlayerByUserId(ultimoAtacanteId)
 			if atacante and atacante ~= player then
 				local e = entryForPlayer(atacante)
-				if e then
+				if e and e.dist < 80 then
 					setLock(true, e)
 					setAim(true)
 				end
-			elseif not aimOn then
-				setLock(true)
-				setAim(true)
 			end
 		end
 		lastHealth = hp
