@@ -17,6 +17,11 @@ local lastSwitch = 0
 local BG = Color3.fromRGB(8, 20, 15)
 local autoDown = false
 local lockToggle, syncingToggle, aimOn = nil, false, false
+local aimToggle = nil
+local function setAim(v)
+	aimOn = v
+	if aimToggle then pcall(function() aimToggle:Set(v) end) end
+end
 local setStatus = function() end
 
 local function myParts()
@@ -126,7 +131,21 @@ local function watchHealth(char)
 	if not hum then return end
 	lastHealth = hum.Health
 	hum.HealthChanged:Connect(function(hp)
-		-- alvo fixo: nao troca nem pra quem te atacou
+		if hp < lastHealth and hp > 0 then
+			-- foi atacada: liga o aimbot travado em quem bateu
+			local atacanteId = char:GetAttribute("LastHitBy")
+			local atacante = atacanteId and Players:GetPlayerByUserId(atacanteId)
+			if atacante and atacante ~= player then
+				local e = entryForPlayer(atacante)
+				if e then
+					setLock(true, e)
+					setAim(true)
+				end
+			elseif not aimOn then
+				setLock(true)
+				setAim(true)
+			end
+		end
 		lastHealth = hp
 	end)
 end
@@ -188,7 +207,8 @@ RunService:BindToRenderStep("SpiderLockOn", Enum.RenderPriority.Last.Value, func
 		end
 	end
 	if not targetRoot or not targetRoot.Parent or not targetHum or targetHum.Health <= 0 then
-		-- alvo fixo: morreu/sumiu, desliga em vez de pular pra outra pessoa
+		-- alvo morreu: desliga lock e aimbot (so desliga aqui)
+		setAim(false)
 		setLock(false)
 		return
 	end
@@ -411,8 +431,8 @@ lockToggle = Tab:CreateToggle({
 	Flag = "lockon",
 	Callback = function(v) if not syncingToggle then setLock(v) end end,
 })
-Tab:CreateToggle({
-	Name = "AIMBOT",
+aimToggle = Tab:CreateToggle({
+	Name = "AIMBOT (liga sozinho ao ser atacada)",
 	CurrentValue = false,
 	Flag = "aimbot",
 	Callback = function(v)
