@@ -44,9 +44,12 @@ add("")
 add("--- BOTOES E TEXTOS DA TELA (PlayerGui) ---")
 local pg = player:FindFirstChildOfClass("PlayerGui")
 if pg then
-	for _, d in ipairs(pg:GetDescendants()) do
-		if d:IsA("TextButton") or d:IsA("ImageButton") then
-			add("Botao " .. d:GetFullName() .. " texto='" .. tostring(d.Text or "") .. "' visivel=" .. tostring(d.Visible))
+	local _pg = pg:GetDescendants()
+for _i = 1, math.min(#_pg, 8000) do local d = _pg[_i]
+		if d:IsA("TextButton") then
+			add("Botao " .. d:GetFullName() .. " texto='" .. d.Text .. "' visivel=" .. tostring(d.Visible))
+		elseif d:IsA("ImageButton") then
+			add("BotaoImagem " .. d:GetFullName() .. " visivel=" .. tostring(d.Visible))
 		elseif d:IsA("TextLabel") and d.Text ~= "" then
 			add("Texto " .. d:GetFullName() .. "='" .. d.Text .. "'")
 		end
@@ -54,7 +57,8 @@ if pg then
 end
 add("")
 add("--- MODELOS COM HUMANOID NO WORKSPACE (NPCs/dummies) ---")
-for _, d in ipairs(workspace:GetDescendants()) do
+local _ws = workspace:GetDescendants()
+for _i = 1, math.min(#_ws, 20000) do local d = _ws[_i]
 	if d:IsA("Humanoid") and d.Parent then
 		local root = d.Parent:FindFirstChild("HumanoidRootPart")
 		local pos = root and tostring(root.Position) or "?"
