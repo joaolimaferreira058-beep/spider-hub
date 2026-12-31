@@ -1,135 +1,101 @@
--- SPIDER RECORDER: grava seus golpes com tempo, ja vem ligado
+-- SPIDER ANALISADOR UNIVERSAL: varre tudo do jogo e copia relatorio
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
-
-local log = {}
-local t0 = tick()
-local function stamp()
-	return string.format("[%6.3fs]", tick() - t0)
+local out = {}
+local function add(s) table.insert(out, s) end
+local function attrs(inst)
+	local a = inst:GetAttributes()
+	local parts = {}
+	for k, v in pairs(a) do table.insert(parts, k .. "=" .. tostring(v)) end
+	table.sort(parts)
+	return #parts > 0 and (" attrs[" .. table.concat(parts, ", ") .. "]") or ""
 end
-local function add(msg)
-	table.insert(log, stamp() .. " " .. msg)
-end
-
-add("RECORDER LIGADO - jogador " .. player.Name .. " (" .. player.UserId .. ")")
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "SpiderRecorder"
-gui.ResetOnSpawn = false
-gui.Parent = (gethui and gethui()) or player:WaitForChild("PlayerGui")
-
-local btn = Instance.new("TextButton", gui)
-btn.Size = UDim2.fromOffset(220, 54)
-btn.Position = UDim2.new(0.5, -110, 0, 70)
-btn.BackgroundColor3 = Color3.fromRGB(200, 30, 45)
-btn.Text = "GRAVANDO... toca pra parar"
-btn.Font = Enum.Font.GothamBold
-btn.TextSize = 15
-btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 12)
-
-local recording = true
-local lastAttrs, lastAnims, lastState, lastHp = {}, {}, nil, nil
-local hooked = {}
-
-local function watchButtons()
-	local pg = player:FindFirstChild("PlayerGui")
-	local touch = pg and pg:FindFirstChild("CBG_Touch")
-	if not touch then return end
-	for _, name in ipairs({"PUNCH", "BLOCK", "DASH", "Move1", "Move2", "Move3", "Move4", "Ult"}) do
-		local b = touch:FindFirstChild(name)
-		if b and not hooked[b] then
-			hooked[b] = true
-			b.MouseButton1Down:Connect(function()
-				if recording then add("TOQUE botao " .. name) end
-			end)
-		end
-	end
-end
-
-local conn
-conn = RunService.Heartbeat:Connect(function()
-	if not recording then return end
-	watchButtons()
-	local char = player.Character
-	if not char then return end
+add("=== SPIDER ANALISE ===")
+add("Jogo: " .. game.Name .. " PlaceId=" .. game.PlaceId .. " JobId=" .. tostring(game.JobId))
+add("Jogador: " .. player.Name .. " (@" .. player.DisplayName .. ") UserId=" .. player.UserId)
+local char = player.Character
+if char then
+	add("Personagem: " .. char.Name .. attrs(char))
 	local hum = char:FindFirstChildOfClass("Humanoid")
-	local root = char:FindFirstChild("HumanoidRootPart")
-
-	for _, attr in ipairs({"LastMove", "LastMoveAt", "Blocking", "Down", "Dizzy", "Slammed", "StunUntil", "CombatUntil", "Piece", "UltOn"}) do
-		local v = char:GetAttribute(attr)
-		if lastAttrs[attr] ~= v then
-			if lastAttrs[attr] ~= nil then
-				add("ATRIBUTO " .. attr .. ": " .. tostring(lastAttrs[attr]) .. " -> " .. tostring(v))
-			end
-			lastAttrs[attr] = v
+	if hum then add("Humanoid: vida=" .. hum.Health .. "/" .. hum.MaxHealth .. " velocidade=" .. hum.WalkSpeed .. " pulo=" .. hum.JumpPower) end
+end
+add("")
+add("--- JOGADORES ---")
+for _, p in ipairs(Players:GetPlayers()) do
+	local c = p.Character
+	local info = p.Name .. " (@" .. p.DisplayName .. ") id=" .. p.UserId
+	if c then
+		local h = c:FindFirstChildOfClass("Humanoid")
+		if h then info = info .. " vida=" .. math.floor(h.Health) end
+		info = info .. attrs(c)
+	end
+	add(info)
+end
+add("")
+add("--- REMOTES (ReplicatedStorage) ---")
+local rs = game:GetService("ReplicatedStorage")
+for _, d in ipairs(rs:GetDescendants()) do
+	if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") then
+		add(d.ClassName .. " " .. d:GetFullName() .. attrs(d))
+	end
+end
+add("")
+add("--- BOTOES E TEXTOS DA TELA (PlayerGui) ---")
+local pg = player:FindFirstChildOfClass("PlayerGui")
+if pg then
+	for _, d in ipairs(pg:GetDescendants()) do
+		if d:IsA("TextButton") or d:IsA("ImageButton") then
+			add("Botao " .. d:GetFullName() .. " texto='" .. tostring(d.Text or "") .. "' visivel=" .. tostring(d.Visible))
+		elseif d:IsA("TextLabel") and d.Text ~= "" then
+			add("Texto " .. d:GetFullName() .. "='" .. d.Text .. "'")
 		end
 	end
-
-	if hum then
-		local state = tostring(hum:GetState())
-		if lastState and state ~= lastState then
-			add("ESTADO " .. lastState .. " -> " .. state .. " | chao=" .. tostring(hum.FloorMaterial) .. " velY=" .. string.format("%.1f", root and root.AssemblyLinearVelocity.Y or 0))
-		end
-		lastState = state
-
-		local animator = hum:FindFirstChildOfClass("Animator")
-		if animator then
-			local now = {}
-			for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-				local id = track.Animation and track.Animation.AnimationId or "?"
-				now[id] = track
-				if not lastAnims[id] then
-					add("ANIM comecou " .. id .. " nome=" .. track.Name .. " prioridade=" .. tostring(track.Priority))
-				end
-			end
-			for id, track in pairs(lastAnims) do
-				if not now[id] then
-					add("ANIM parou " .. id .. " nome=" .. track.Name)
-				end
-			end
-			lastAnims = now
-		end
+end
+add("")
+add("--- MODELOS COM HUMANOID NO WORKSPACE (NPCs/dummies) ---")
+for _, d in ipairs(workspace:GetDescendants()) do
+	if d:IsA("Humanoid") and d.Parent then
+		local root = d.Parent:FindFirstChild("HumanoidRootPart")
+		local pos = root and tostring(root.Position) or "?"
+		add(d.Parent:GetFullName() .. " vida=" .. math.floor(d.Health) .. "/" .. d.MaxHealth .. " pos=" .. pos .. attrs(d.Parent))
 	end
-
-	local dummies = workspace:FindFirstChild("Dummies")
-	if dummies and root then
-		local best, bestDist
-		for _, m in ipairs(dummies:GetChildren()) do
-			local r = m:FindFirstChild("HumanoidRootPart")
-			if r then
-				local d = (r.Position - root.Position).Magnitude
-				if not bestDist or d < bestDist then best, bestDist = m, d end
-			end
-		end
-		if best then
-			local dh = best:FindFirstChildOfClass("Humanoid")
-			if dh and lastHp and dh.Health ~= lastHp then
-				add("DUMMY " .. best.Name .. " vida " .. lastHp .. " -> " .. dh.Health
-					.. " dist=" .. string.format("%.1f", bestDist)
-					.. " Down=" .. tostring(best:GetAttribute("Down"))
-					.. " Slammed=" .. tostring(best:GetAttribute("Slammed"))
-					.. " StunUntil=" .. tostring(best:GetAttribute("StunUntil"))
-					.. " LastHitBy=" .. tostring(best:GetAttribute("LastHitBy")))
-			end
-			if dh then lastHp = dh.Health end
-		end
-	end
-end)
-
-btn.MouseButton1Click:Connect(function()
-	if not recording then return end
-	recording = false
-	add("RECORDER PARADO")
-	local text = table.concat(log, "\n")
-	pcall(function() writefile("spider-gravacao.txt", text) end)
-	if setclipboard then pcall(setclipboard, text) end
-	btn.Text = "COPIADO! cola no chat"
-	btn.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
-	task.wait(2)
-	gui:Destroy()
-	if conn then conn:Disconnect() end
-end)
-
-print("[SPIDER] recorder ligado")
+end
+add("")
+add("--- FERRAMENTAS/ITENS ---")
+local bp = player:FindFirstChildOfClass("Backpack")
+if bp then for _, t in ipairs(bp:GetChildren()) do add("Backpack: " .. t.ClassName .. " " .. t.Name .. attrs(t)) end end
+if char then for _, t in ipairs(char:GetChildren()) do if t:IsA("Tool") then add("Na mao: " .. t.Name .. attrs(t)) end end end
+add("")
+add("--- LEADERSTATS ---")
+local ls = player:FindFirstChild("leaderstats")
+if ls then for _, v in ipairs(ls:GetDescendants()) do if v:IsA("ValueBase") then add(v:GetFullName() .. "=" .. tostring(v.Value)) end end
+else add("sem leaderstats") end
+add("")
+add("--- SERVICOS: contagem de objetos ---")
+for _, name in ipairs({"Workspace","ReplicatedStorage","StarterGui","StarterPack","Lighting","SoundService","Teams"}) do
+	local ok, svc = pcall(function() return game:GetService(name) end)
+	if ok and svc then add(name .. ": " .. #svc:GetDescendants() .. " objetos") end
+end
+add("")
+add("--- ATRIBUTOS DO JOGO ---")
+add("game" .. attrs(game))
+add("workspace" .. attrs(workspace))
+local texto = table.concat(out, "\n")
+if writefile then pcall(writefile, "spider-analise.txt", texto) end
+if setclipboard then pcall(setclipboard, texto) end
+local gui = Instance.new("ScreenGui")
+gui.Name = "SpiderAnalise"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local btn = Instance.new("TextButton", gui)
+btn.Size = UDim2.fromOffset(320, 54)
+btn.Position = UDim2.new(0.5, -160, 0, 60)
+btn.BackgroundColor3 = Color3.fromRGB(0, 140, 80)
+btn.Text = "ANALISE COPIADA! Cola pra Muse"
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 16
+btn.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 12)
+btn.MouseButton1Click:Connect(function() gui:Destroy() end)
+task.delay(8, function() if gui.Parent then gui:Destroy() end end)
+print(texto)
