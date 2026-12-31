@@ -4,7 +4,6 @@
 -- 1 item manualmente; o script captura os argumentos reais do
 -- RF_InventoryAction e so entao libera o AUTO SECRET NORMAL.
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local HttpService = game:GetService("HttpService")
 local player = Players.LocalPlayer
 local Net = game:GetService("ReplicatedStorage"):WaitForChild("Packages"):WaitForChild("Net")
@@ -14,7 +13,6 @@ local gravando = false
 local template = nil -- {remote=..., method=..., args={... com "__ITEM_ID__"}}
 local ARQUIVO = "spider-brainrot-delete.json"
 local pg = player:WaitForChild("PlayerGui")
-if pg:FindFirstChild("SpiderBrainrot") then pg.SpiderBrainrot:Destroy() end
 
 -- carrega comando de deletar ja gravado em outra sessao, se existir
 pcall(function()
@@ -26,102 +24,44 @@ pcall(function()
 	end
 end)
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "SpiderBrainrot"
-gui.ResetOnSpawn = false
-gui.Parent = pg
-local frame = Instance.new("Frame", gui)
-frame.Size = UDim2.fromOffset(300, 362)
-frame.Position = UDim2.new(0.5, -150, 0.5, -181)
-frame.BackgroundColor3 = Color3.fromRGB(12, 14, 18)
-frame.BackgroundTransparency = 0.08
-Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 16)
-local stroke = Instance.new("UIStroke", frame)
-stroke.Thickness = 2.5
-local titulo = Instance.new("TextLabel", frame)
-titulo.Size = UDim2.new(1, 0, 0, 36)
-titulo.BackgroundTransparency = 1
-titulo.Text = "SPIDER BRAINROT v2"
-titulo.Font = Enum.Font.GothamBlack
-titulo.TextSize = 18
-titulo.TextColor3 = Color3.new(1, 1, 1)
-local status = Instance.new("TextLabel", frame)
-status.Size = UDim2.new(1, -24, 0, 32)
-status.Position = UDim2.fromOffset(12, 38)
-status.BackgroundTransparency = 1
-status.Text = template and "Comando de deletar ja gravado. AUTO SECRET NORMAL liberado."
-	or "Secret Normal: aperte GRAVAR VENDA e venda 1 item qualquer."
-status.Font = Enum.Font.Gotham
-status.TextSize = 13
-status.TextColor3 = Color3.fromRGB(180, 190, 200)
-status.TextWrapped = true
 
-local function animarClique(b, y)
-	b.MouseButton1Down:Connect(function()
-		TweenService:Create(b, TweenInfo.new(0.08), {Size = UDim2.new(1, -36, 0, 36), Position = UDim2.fromOffset(18, y + 3)}):Play()
-	end)
-	b.MouseButton1Up:Connect(function()
-		TweenService:Create(b, TweenInfo.new(0.15, Enum.EasingStyle.Back), {Size = UDim2.new(1, -24, 0, 42), Position = UDim2.fromOffset(12, y)}):Play()
-	end)
+local iniciarGravacao
+
+-- GUI: Rayfield normal (padrao da Ana em todos os scripts)
+getgenv().DISABLE_RAYFIELD_REQUESTS = true
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+local Window = Rayfield:CreateWindow({
+	Name = "SPIDER BRAINROT v3",
+	LoadingTitle = "SPIDER BRAINROT v3",
+	LoadingSubtitle = "by Ana",
+	ConfigurationSaving = {Enabled = false},
+	KeySystem = false,
+})
+local Tab = Window:CreateTab("Main")
+local statusLabel = Tab:CreateLabel("Pronto.")
+local function setStatus(texto)
+	pcall(function() statusLabel:Set(tostring(texto)) end)
+end
+local function toggleRay(texto, chave, estado)
+	Tab:CreateToggle({
+		Name = texto,
+		CurrentValue = false,
+		Flag = chave,
+		Callback = function(v) estado[chave] = v end,
+	})
 end
 
-local function toggle(texto, y, chave)
-	local b = Instance.new("TextButton", frame)
-	b.Size = UDim2.new(1, -24, 0, 42)
-	b.Position = UDim2.fromOffset(12, y)
-	b.BackgroundColor3 = Color3.fromRGB(160, 40, 50)
-	b.Text = texto .. ": OFF"
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 15
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.AutoButtonColor = false
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
-	animarClique(b, y)
-	b.MouseButton1Click:Connect(function()
-		estado[chave] = not estado[chave]
-		b.Text = texto .. (estado[chave] and ": ON" or ": OFF")
-		b.BackgroundColor3 = estado[chave] and Color3.fromRGB(0, 150, 90) or Color3.fromRGB(160, 40, 50)
-	end)
-	return b
-end
-
-toggle("AUTO ROLL", 74, "roll")
-toggle("AUTO DAILY", 122, "daily")
-toggle("AUTO TACOS", 170, "taco")
-toggle("AUTO SECRET NORMAL", 218, "secret")
-
-local gravar = Instance.new("TextButton", frame)
-gravar.Size = UDim2.new(1, -24, 0, 42)
-gravar.Position = UDim2.fromOffset(12, 266)
-gravar.BackgroundColor3 = Color3.fromRGB(90, 60, 160)
-gravar.Text = template and "GRAVAR VENDA (regravar)" or "GRAVAR VENDA"
-gravar.Font = Enum.Font.GothamBold
-gravar.TextSize = 15
-gravar.TextColor3 = Color3.new(1, 1, 1)
-gravar.AutoButtonColor = false
-Instance.new("UICorner", gravar).CornerRadius = UDim.new(0, 12)
-animarClique(gravar, 266)
-
-local fechar = Instance.new("TextButton", frame)
-fechar.Size = UDim2.new(1, -24, 0, 36)
-fechar.Position = UDim2.fromOffset(12, 314)
-fechar.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
-fechar.Text = "FECHAR"
-fechar.Font = Enum.Font.GothamBold
-fechar.TextSize = 14
-fechar.TextColor3 = Color3.new(1, 1, 1)
-fechar.AutoButtonColor = false
-Instance.new("UICorner", fechar).CornerRadius = UDim.new(0, 12)
-fechar.MouseButton1Click:Connect(function() gui:Destroy() end)
-
-task.spawn(function()
-	while gui.Parent do
-		stroke.Color = Color3.fromHSV((tick() * 0.15) % 1, 1, 1)
-		task.wait()
-	end
-end)
-frame.Position = UDim2.new(0.5, -150, 0.5, -136)
-TweenService:Create(frame, TweenInfo.new(0.35, Enum.EasingStyle.Back), {Position = UDim2.new(0.5, -150, 0.5, -181)}):Play()
+Tab:CreateSection("Autos")
+toggleRay("AUTO ROLL", "roll", estado)
+toggleRay("AUTO DAILY", "daily", estado)
+toggleRay("AUTO TACOS", "taco", estado)
+Tab:CreateSection("Secret Normal")
+toggleRay("AUTO SECRET NORMAL", "secret", estado)
+Tab:CreateButton({
+	Name = "GRAVAR VENDA",
+	Callback = function() iniciarGravacao() end,
+})
+setStatus(template and "Comando de deletar ja gravado. AUTO SECRET NORMAL liberado." or "Aperte GRAVAR VENDA e venda 1 item qualquer.")
 
 -- ===== AUTO DELETE SECRET NORMAL =====
 -- Mutacoes conhecidas da analise. Item mutado mostra a mutacao antes do nome
@@ -230,10 +170,9 @@ pcall(function()
 						pcall(function()
 							if writefile then writefile(ARQUIVO, HttpService:JSONEncode(template)) end
 						end)
-						gravar.Text = "GRAVAR VENDA (regravar)"
-						status.Text = "Comando gravado! Ja pode ligar o AUTO SECRET NORMAL."
+						setStatus("Comando gravado! Ja pode ligar o AUTO SECRET NORMAL.")
 					else
-						status.Text = "Capturei a venda mas sem ID do item. Cola aqui o que foi copiado."
+						setStatus("Capturei a venda mas sem ID do item. Cola aqui o que foi copiado.")
 					end
 				end)
 			end
@@ -243,27 +182,26 @@ pcall(function()
 	end
 end)
 
-gravar.MouseButton1Click:Connect(function()
+iniciarGravacao = function()
 	if not hookOk then
-		status.Text = "Executor sem hook: nao consigo gravar. Me avisa no chat."
+		setStatus("Executor sem hook: nao consigo gravar. Me avisa no chat.")
 		return
 	end
 	gravando = true
-	status.Text = "Gravando: vende/deleta 1 item qualquer no inventario agora."
-end)
+	setStatus("Gravando: vende/deleta 1 item qualquer no inventario agora.")
+end
 
 local deletados = 0
 local tentados = {}
 task.spawn(function()
-	while gui.Parent do
+	while true do
 		if estado.secret then
 			local candidatos = secretsNormais()
 			if not template then
-				status.Text = "Secret Normal no inventario: " .. #candidatos
-					.. ". Grava uma venda primeiro pra liberar."
+				setStatus("Secret Normal no inventario: " .. #candidatos 					.. ". Grava uma venda primeiro pra liberar.")
 				task.wait(3)
 			elseif #candidatos == 0 then
-				status.Text = "Nenhum Secret Normal. Deletados: " .. deletados
+				setStatus("Nenhum Secret Normal. Deletados: " .. deletados)
 				task.wait(3)
 			else
 				local alvo = nil
@@ -274,7 +212,7 @@ task.spawn(function()
 					end
 				end
 				if not alvo then
-					status.Text = "Aguardando pra tentar de novo (" .. #candidatos .. " na fila)."
+					setStatus("Aguardando pra tentar de novo (" .. #candidatos .. " na fila).")
 					task.wait(3)
 				else
 					tentados[alvo.id] = tick()
@@ -288,10 +226,9 @@ task.spawn(function()
 					end
 					if ok then
 						deletados = deletados + 1
-						status.Text = "Deletei Secret Normal: " .. alvo.nome
-							.. " (total " .. deletados .. ")"
+						setStatus("Deletei Secret Normal: " .. alvo.nome 							.. " (total " .. deletados .. ")")
 					else
-						status.Text = "Falhou deletar " .. alvo.nome .. ". Tento de novo em 30s."
+						setStatus("Falhou deletar " .. alvo.nome .. ". Tento de novo em 30s.")
 					end
 					task.wait(2.5)
 				end
@@ -305,12 +242,12 @@ end)
 -- loops antigos
 task.spawn(function()
 	local rolls = 0
-	while gui.Parent do
+	while true do
 		if estado.roll then
 			local r = remote("RF_RollAnimal")
 			if r then
 				local ok = pcall(function() return r:InvokeServer() end)
-				if ok then rolls = rolls + 1 status.Text = "Rolls feitos: " .. rolls end
+				if ok then rolls = rolls + 1 setStatus("Rolls feitos: " .. rolls) end
 			end
 			task.wait(1.2)
 		else
@@ -319,13 +256,13 @@ task.spawn(function()
 	end
 end)
 task.spawn(function()
-	while gui.Parent do
+	while true do
 		if estado.daily then
 			for _, nome in ipairs({"RF_Daily/Claim", "RF_Advent/Claim"}) do
 				local r = remote(nome)
 				if r then pcall(function() return r:InvokeServer() end) end
 			end
-			status.Text = "Daily/advent tentado. Proxima em 60s."
+			setStatus("Daily/advent tentado. Proxima em 60s.")
 			task.wait(60)
 		else
 			task.wait(0.4)
@@ -333,7 +270,7 @@ task.spawn(function()
 	end
 end)
 task.spawn(function()
-	while gui.Parent do
+	while true do
 		if estado.taco then
 			local r = remote("RE_Taco/ClaimDrop")
 			if r then pcall(function() r:FireServer() end) end

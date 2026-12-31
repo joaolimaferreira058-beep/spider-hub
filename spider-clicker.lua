@@ -5,116 +5,57 @@
 -- Sem auto upgrade/pocao/loja: gastam gems e precisam da sua escolha.
 
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local player = Players.LocalPlayer
 local Events = game:GetService("ReplicatedStorage"):WaitForChild("Game"):WaitForChild("Events")
 local function remote(nome) return Events:FindFirstChild(nome) end
 
 local pg = player:WaitForChild("PlayerGui")
-if pg:FindFirstChild("SpiderClicker") then pg.SpiderClicker:Destroy() end
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "SpiderClicker"
-gui.ResetOnSpawn = false
-gui.Parent = pg
-
-local frame = Instance.new("Frame", gui)
-frame.Size = UDim2.fromOffset(300, 440)
-frame.Position = UDim2.new(0.5, -150, 0.5, -220)
-frame.BackgroundColor3 = Color3.fromRGB(12, 14, 18)
-frame.BackgroundTransparency = 0.08
-Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 16)
-local stroke = Instance.new("UIStroke", frame)
-stroke.Thickness = 2.5
-
-local titulo = Instance.new("TextLabel", frame)
-titulo.Size = UDim2.new(1, 0, 0, 36)
-titulo.BackgroundTransparency = 1
-titulo.Text = "SPIDER CLICKER v1"
-titulo.Font = Enum.Font.GothamBlack
-titulo.TextSize = 18
-titulo.TextColor3 = Color3.new(1, 1, 1)
-
-local status = Instance.new("TextLabel", frame)
-status.Size = UDim2.new(1, -24, 0, 32)
-status.Position = UDim2.fromOffset(12, 38)
-status.BackgroundTransparency = 1
-status.Text = "Liga o que quiser. Rebirth reseta os taps."
-status.Font = Enum.Font.Gotham
-status.TextSize = 13
-status.TextColor3 = Color3.fromRGB(180, 190, 200)
-status.TextWrapped = true
-
-local lista = Instance.new("ScrollingFrame", frame)
-lista.Size = UDim2.new(1, -24, 0, 300)
-lista.Position = UDim2.fromOffset(12, 74)
-lista.BackgroundTransparency = 1
-lista.BorderSizePixel = 0
-lista.ScrollBarThickness = 4
-lista.CanvasSize = UDim2.fromOffset(0, 0)
-local layout = Instance.new("UIListLayout", lista)
-layout.Padding = UDim.new(0, 6)
-layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-	lista.CanvasSize = UDim2.fromOffset(0, layout.AbsoluteContentSize.Y)
-end)
-
 local estado = {}
-local function animarClique(b)
-	b.MouseButton1Down:Connect(function()
-		TweenService:Create(b, TweenInfo.new(0.08), {Size = UDim2.new(1, -12, 0, 34)}):Play()
-	end)
-	b.MouseButton1Up:Connect(function()
-		TweenService:Create(b, TweenInfo.new(0.15, Enum.EasingStyle.Back), {Size = UDim2.new(1, 0, 0, 40)}):Play()
-	end)
-end
-
-local function toggle(texto, chave)
-	estado[chave] = false
-	local b = Instance.new("TextButton", lista)
-	b.Size = UDim2.new(1, 0, 0, 40)
-	b.BackgroundColor3 = Color3.fromRGB(160, 40, 50)
-	b.Text = texto .. ": OFF"
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 15
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.AutoButtonColor = false
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
-	animarClique(b)
-	b.MouseButton1Click:Connect(function()
-		estado[chave] = not estado[chave]
-		b.Text = texto .. (estado[chave] and ": ON" or ": OFF")
-		b.BackgroundColor3 = estado[chave] and Color3.fromRGB(0, 150, 90) or Color3.fromRGB(160, 40, 50)
-	end)
-	return b
-end
-
-toggle("AUTO CLICK", "click")
-toggle("AUTO REBIRTH", "rebirth")
-toggle("AUTO GIFTS", "gifts")
-toggle("AUTO DAILY", "daily")
-toggle("AUTO CONQUISTAS", "achievements")
-toggle("AUTO BAU", "chests")
-toggle("AUTO RODA", "spin")
-toggle("AUTO OVO", "egg")
-toggle("AUTO EQUIP BEST", "equipbest")
-
 local gravando = false
-local gravar = Instance.new("TextButton", frame)
-gravar.Size = UDim2.new(1, -24, 0, 40)
-gravar.Position = UDim2.fromOffset(12, 380)
-gravar.BackgroundColor3 = Color3.fromRGB(90, 60, 160)
-gravar.Text = "GRAVAR ACAO"
-gravar.Font = Enum.Font.GothamBold
-gravar.TextSize = 15
-gravar.TextColor3 = Color3.new(1, 1, 1)
-gravar.AutoButtonColor = false
-Instance.new("UICorner", gravar).CornerRadius = UDim.new(0, 12)
-gravar.MouseButton1Click:Connect(function()
-	gravando = not gravando
-	gravar.Text = gravando and "GRAVANDO... faz a acao na mao" or "GRAVAR ACAO"
-	gravar.BackgroundColor3 = gravando and Color3.fromRGB(200, 120, 0) or Color3.fromRGB(90, 60, 160)
-	if gravando then status.Text = "Faz a acao que nao funcionou. Eu copio o comando real." end
-end)
+
+-- GUI: Rayfield normal (padrao da Ana em todos os scripts)
+getgenv().DISABLE_RAYFIELD_REQUESTS = true
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+local Window = Rayfield:CreateWindow({
+	Name = "SPIDER CLICKER v2",
+	LoadingTitle = "SPIDER CLICKER v2",
+	LoadingSubtitle = "by Ana",
+	ConfigurationSaving = {Enabled = false},
+	KeySystem = false,
+})
+local Tab = Window:CreateTab("Main")
+local statusLabel = Tab:CreateLabel("Pronto.")
+local function setStatus(texto)
+	pcall(function() statusLabel:Set(tostring(texto)) end)
+end
+local function toggleRay(texto, chave, estado)
+	Tab:CreateToggle({
+		Name = texto,
+		CurrentValue = false,
+		Flag = chave,
+		Callback = function(v) estado[chave] = v end,
+	})
+end
+
+Tab:CreateSection("Autos")
+toggleRay("AUTO CLICK", "click", estado)
+toggleRay("AUTO REBIRTH", "rebirth", estado)
+toggleRay("AUTO GIFTS", "gifts", estado)
+toggleRay("AUTO DAILY", "daily", estado)
+toggleRay("AUTO CONQUISTAS", "achievements", estado)
+toggleRay("AUTO BAU", "chests", estado)
+toggleRay("AUTO RODA", "spin", estado)
+toggleRay("AUTO OVO", "egg", estado)
+toggleRay("AUTO EQUIP BEST", "equipbest", estado)
+Tab:CreateSection("Correcao")
+Tab:CreateButton({
+	Name = "GRAVAR ACAO",
+	Callback = function()
+		gravando = not gravando
+		setStatus(gravando and "Gravando: faz a acao na mao agora." or "Gravacao cancelada.")
+	end,
+})
+setStatus("Liga o que quiser. Rebirth reseta os taps.")
 
 -- gravador: captura qualquer remote de Game.Events enquanto gravando
 local function descrever(valor)
@@ -139,18 +80,16 @@ pcall(function()
 				local args = {...}
 				gravando = false
 				task.spawn(function()
-					gravar.Text = "GRAVAR ACAO"
-					gravar.BackgroundColor3 = Color3.fromRGB(90, 60, 160)
 					local relatorio = "SPIDER GRAVAR ACAO\nRemote: " .. self:GetFullName()
 						.. "\nMetodo: " .. metodo .. "\nArgs: " .. descrever(args)
 					if setclipboard then pcall(setclipboard, relatorio) end
-					status.Text = "Acao gravada e copiada. Cola no chat pra eu corrigir."
+					setStatus("Acao gravada e copiada. Cola no chat pra eu corrigir.")
 				end)
 			end
 			return antigo(self, ...)
 		end)
 	else
-		status.Text = "Executor sem hook: gravador nao funciona aqui."
+		setStatus("Executor sem hook: gravador nao funciona aqui.")
 	end
 end)
 
@@ -161,7 +100,7 @@ end
 
 local function loop(chave, espera, acao)
 	task.spawn(function()
-		while gui.Parent do
+		while true do
 			if estado[chave] then
 				acao()
 				task.wait(espera)
@@ -202,35 +141,24 @@ loop("equipbest", 15, function()
 		if firesignal then
 			firesignal(pg.MainUI.Frames.Inventory.EquipBest.MouseButton1Click)
 		else
-			status.Text = "Executor sem firesignal: equip best nao funciona."
+			setStatus("Executor sem firesignal: equip best nao funciona.")
 		end
 	end)
 end)
 
 -- status com os numeros reais do leaderstats
 task.spawn(function()
-	while gui.Parent do
+	while true do
 		if not gravando then
 			local ls = player:FindFirstChild("leaderstats")
 			if ls then
 				local taps = ls:FindFirstChild("Taps")
 				local gems = ls:FindFirstChild("Gems")
 				local reb = ls:FindFirstChild("Rebirths")
-				status.Text = "Taps: " .. tostring(taps and taps.Value or "?")
-					.. " | Gems: " .. tostring(gems and gems.Value or "?")
-					.. " | Rebirths: " .. tostring(reb and reb.Value or "?")
+				setStatus("Taps: " .. tostring(taps and taps.Value or "?") 					.. " | Gems: " .. tostring(gems and gems.Value or "?") 					.. " | Rebirths: " .. tostring(reb and reb.Value or "?"))
 			end
 		end
 		task.wait(2)
 	end
 end)
 
-task.spawn(function()
-	while gui.Parent do
-		stroke.Color = Color3.fromHSV((tick() * 0.15) % 1, 1, 1)
-		task.wait()
-	end
-end)
-
-frame.Position = UDim2.new(0.5, -150, 0.5, -175)
-TweenService:Create(frame, TweenInfo.new(0.35, Enum.EasingStyle.Back), {Position = UDim2.new(0.5, -150, 0.5, -220)}):Play()
