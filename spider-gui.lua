@@ -1,4 +1,4 @@
--- SPIDER GUI v2: visual estilo Kamui Client (preto, lateral, vermelho)
+-- SPIDER GUI v3: visual estilo Kamui Client (preto, lateral, vermelho)
 -- API compativel com o uso atual: CreateWindow/CreateTab/CreateSection/
 -- CreateLabel:Set/CreateToggle:Set/CreateButton/CreateDropdown:Refresh/Notify
 local Players = game:GetService("Players")
@@ -49,15 +49,16 @@ function SpiderGUI:CreateWindow(opts)
 	}, player:WaitForChild("PlayerGui"))
 
 	local janela = criar("Frame", {
-		Size = UDim2.new(0, 640, 0, 420),
-		Position = UDim2.new(0.5, -320, 0.5, -210),
+		Size = UDim2.new(0, 520, 0, 330),
+		Position = UDim2.new(0.5, -260, 0.5, -165),
 		BackgroundColor3 = FUNDO, BorderSizePixel = 0,
 	}, gui)
 	arredondar(janela, 14) borda(janela)
-	criar("UIScale", {Scale = math.min(1, (workspace.CurrentCamera.ViewportSize.X - 16) / 640)}, janela)
+	local tela = workspace.CurrentCamera.ViewportSize
+	criar("UIScale", {Scale = math.min(1, (tela.X - 24) / 520, (tela.Y - 24) / 330)}, janela)
 
 	local lateral = criar("Frame", {
-		Size = UDim2.new(0, 190, 1, 0), BackgroundColor3 = LATERAL, BorderSizePixel = 0,
+		Size = UDim2.new(0, 156, 1, 0), BackgroundColor3 = LATERAL, BorderSizePixel = 0,
 	}, janela)
 	arredondar(lateral, 14)
 	criar("Frame", {Size = UDim2.new(0, 14, 1, 0), Position = UDim2.new(1, -14, 0, 0),
@@ -75,7 +76,7 @@ function SpiderGUI:CreateWindow(opts)
 	}, logo)
 	criar("TextLabel", {
 		Size = UDim2.new(1, -54, 0, 30), Position = UDim2.new(0, 48, 0, 12),
-		BackgroundTransparency = 1, Text = opts.Name or "SPIDER",
+		BackgroundTransparency = 1, Text = "Spider Client",
 		TextColor3 = VERMELHO, Font = Enum.Font.GothamBlack, TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 	}, lateral)
@@ -131,7 +132,7 @@ function SpiderGUI:CreateWindow(opts)
 	}, perfil)
 
 	local titulo = criar("TextLabel", {
-		Size = UDim2.new(1, -270, 0, 30), Position = UDim2.new(0, 206, 0, 12),
+		Size = UDim2.new(1, -270, 0, 30), Position = UDim2.new(0, 172, 0, 12),
 		BackgroundTransparency = 1, Text = "",
 		TextColor3 = TEXTO, Font = Enum.Font.GothamBold, TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -149,14 +150,14 @@ function SpiderGUI:CreateWindow(opts)
 		Font = Enum.Font.GothamBold, TextSize = 18,
 	}, janela)
 	local conteudo = criar("Frame", {
-		Size = UDim2.new(1, -190, 1, -52), Position = UDim2.new(0, 190, 0, 52),
+		Size = UDim2.new(1, -156, 1, -52), Position = UDim2.new(0, 156, 0, 52),
 		BackgroundTransparency = 1,
 	}, janela)
 	minimizar.MouseButton1Click:Connect(function()
 		conteudo.Visible = not conteudo.Visible
 		listaAbas.Visible = conteudo.Visible
 		perfil.Visible = conteudo.Visible
-		janela.Size = conteudo.Visible and UDim2.new(0, 640, 0, 420) or UDim2.new(0, 640, 0, 52)
+		janela.Size = conteudo.Visible and UDim2.new(0, 520, 0, 330) or UDim2.new(0, 520, 0, 52)
 	end)
 
 	-- arrastar pela barra do titulo
@@ -258,7 +259,7 @@ function SpiderGUI:CreateWindow(opts)
 		end
 
 		function Tab:CreateLabel(texto)
-			local c = cartao(44)
+			local c = cartao(40)
 			local rotulo = criar("TextLabel", {
 				Size = UDim2.new(1, -24, 1, -8), Position = UDim2.new(0, 12, 0, 4),
 				BackgroundTransparency = 1, Text = texto, TextColor3 = TEXTO,
@@ -271,7 +272,7 @@ function SpiderGUI:CreateWindow(opts)
 		end
 
 		function Tab:CreateToggle(opts)
-			local c = cartao(52)
+			local c = cartao(46)
 			criar("TextLabel", {
 				Size = UDim2.new(1, -90, 1, 0), Position = UDim2.new(0, 14, 0, 0),
 				BackgroundTransparency = 1, Text = opts.Name, TextColor3 = TEXTO,
@@ -307,7 +308,7 @@ function SpiderGUI:CreateWindow(opts)
 		end
 
 		function Tab:CreateButton(opts)
-			local c = cartao(48)
+			local c = cartao(44)
 			local botao = criar("TextButton", {
 				Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1,
 				Text = opts.Name, TextColor3 = TEXTO,
