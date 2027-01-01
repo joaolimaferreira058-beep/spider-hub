@@ -1,4 +1,4 @@
--- SPIDER GUI v3: visual estilo Kamui Client (preto, lateral, vermelho)
+-- SPIDER GUI v4: visual estilo Kamui Client (preto, lateral, vermelho)
 -- API compativel com o uso atual: CreateWindow/CreateTab/CreateSection/
 -- CreateLabel:Set/CreateToggle:Set/CreateButton/CreateDropdown:Refresh/Notify
 local Players = game:GetService("Players")
@@ -35,7 +35,7 @@ function SpiderGUI:Notify(opts)
 		Size = UDim2.new(0, 300, 0, 54),
 		Position = UDim2.new(1, -312, 1, -66),
 		BackgroundColor3 = CARTAO, TextColor3 = TEXTO,
-		Font = Enum.Font.GothamBold, TextSize = 13, TextWrapped = true,
+		Font = Enum.Font.ArimoBold, TextSize = 13, TextWrapped = true,
 		Text = (opts.Title or "") .. "\n" .. (opts.Content or ""),
 	}, gui)
 	arredondar(aviso, 10) borda(aviso)
@@ -72,24 +72,24 @@ function SpiderGUI:CreateWindow(opts)
 	criar("TextLabel", {
 		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "S",
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		Font = Enum.Font.GothamBlack, TextSize = 15,
+		Font = Enum.Font.ArimoBold, TextSize = 15,
 	}, logo)
 	criar("TextLabel", {
 		Size = UDim2.new(1, -54, 0, 30), Position = UDim2.new(0, 48, 0, 12),
 		BackgroundTransparency = 1, Text = "Spider Client",
-		TextColor3 = VERMELHO, Font = Enum.Font.GothamBlack, TextSize = 16,
+		TextColor3 = VERMELHO, Font = Enum.Font.ArimoBold, TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 	}, lateral)
 	criar("TextLabel", {
 		Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 20, 0, 54),
 		BackgroundTransparency = 1, Text = "Profiles",
-		TextColor3 = CINZA, Font = Enum.Font.GothamBold, TextSize = 14,
+		TextColor3 = CINZA, Font = Enum.Font.ArimoBold, TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, lateral)
 	criar("TextLabel", {
 		Size = UDim2.new(1, -28, 0, 20), Position = UDim2.new(0, 20, 0, 86),
 		BackgroundTransparency = 1, Text = "Scripts",
-		TextColor3 = CINZA, Font = Enum.Font.Gotham, TextSize = 13,
+		TextColor3 = CINZA, Font = Enum.Font.Arimo, TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, lateral)
 
@@ -121,33 +121,33 @@ function SpiderGUI:CreateWindow(opts)
 	criar("TextLabel", {
 		Size = UDim2.new(1, -54, 0, 20), Position = UDim2.new(0, 52, 0, 6),
 		BackgroundTransparency = 1, Text = player.DisplayName,
-		TextColor3 = TEXTO, Font = Enum.Font.GothamBold, TextSize = 14,
+		TextColor3 = TEXTO, Font = Enum.Font.ArimoBold, TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 	}, perfil)
 	criar("TextLabel", {
 		Size = UDim2.new(1, -54, 0, 16), Position = UDim2.new(0, 52, 0, 27),
 		BackgroundTransparency = 1, Text = "@" .. player.Name,
-		TextColor3 = CINZA, Font = Enum.Font.Gotham, TextSize = 12,
+		TextColor3 = CINZA, Font = Enum.Font.Arimo, TextSize = 12,
 		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 	}, perfil)
 
 	local titulo = criar("TextLabel", {
 		Size = UDim2.new(1, -270, 0, 30), Position = UDim2.new(0, 172, 0, 12),
 		BackgroundTransparency = 1, Text = "",
-		TextColor3 = TEXTO, Font = Enum.Font.GothamBold, TextSize = 16,
+		TextColor3 = TEXTO, Font = Enum.Font.ArimoBold, TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, janela)
 
 	local fechar = criar("TextButton", {
 		Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(1, -38, 0, 10),
 		BackgroundTransparency = 1, Text = "x", TextColor3 = CINZA,
-		Font = Enum.Font.GothamBold, TextSize = 16,
+		Font = Enum.Font.ArimoBold, TextSize = 16,
 	}, janela)
 	fechar.MouseButton1Click:Connect(function() gui:Destroy() end)
 	local minimizar = criar("TextButton", {
 		Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(1, -68, 0, 10),
 		BackgroundTransparency = 1, Text = "-", TextColor3 = CINZA,
-		Font = Enum.Font.GothamBold, TextSize = 18,
+		Font = Enum.Font.ArimoBold, TextSize = 18,
 	}, janela)
 	local conteudo = criar("Frame", {
 		Size = UDim2.new(1, -156, 1, -52), Position = UDim2.new(0, 156, 0, 52),
@@ -187,7 +187,7 @@ function SpiderGUI:CreateWindow(opts)
 		local botaoAba = criar("TextButton", {
 			Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = CARTAO,
 			BackgroundTransparency = 1, Text = "   " .. nome,
-			TextColor3 = CINZA, Font = Enum.Font.GothamBold, TextSize = 14,
+			TextColor3 = CINZA, Font = Enum.Font.ArimoBold, TextSize = 14,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, listaAbas)
 		arredondar(botaoAba, 8)
@@ -247,7 +247,7 @@ function SpiderGUI:CreateWindow(opts)
 			criar("TextLabel", {
 				Size = UDim2.new(1, -6, 0, 22), BackgroundTransparency = 1,
 				Text = string.upper(texto), TextColor3 = CINZA,
-				Font = Enum.Font.GothamBold, TextSize = 12,
+				Font = Enum.Font.ArimoBold, TextSize = 12,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}, pagina)
 			grupoAtual = criar("Frame", {
@@ -263,7 +263,7 @@ function SpiderGUI:CreateWindow(opts)
 			local rotulo = criar("TextLabel", {
 				Size = UDim2.new(1, -24, 1, -8), Position = UDim2.new(0, 12, 0, 4),
 				BackgroundTransparency = 1, Text = texto, TextColor3 = TEXTO,
-				Font = Enum.Font.Gotham, TextSize = 13, TextWrapped = true,
+				Font = Enum.Font.Arimo, TextSize = 13, TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}, c)
 			local objeto = {}
@@ -276,7 +276,7 @@ function SpiderGUI:CreateWindow(opts)
 			criar("TextLabel", {
 				Size = UDim2.new(1, -90, 1, 0), Position = UDim2.new(0, 14, 0, 0),
 				BackgroundTransparency = 1, Text = opts.Name, TextColor3 = TEXTO,
-				Font = Enum.Font.GothamBold, TextSize = 14, TextWrapped = true,
+				Font = Enum.Font.ArimoBold, TextSize = 14, TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}, c)
 			local trilho = criar("TextButton", {
@@ -312,7 +312,7 @@ function SpiderGUI:CreateWindow(opts)
 			local botao = criar("TextButton", {
 				Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1,
 				Text = opts.Name, TextColor3 = TEXTO,
-				Font = Enum.Font.GothamBold, TextSize = 14,
+				Font = Enum.Font.ArimoBold, TextSize = 14,
 			}, c)
 			botao.MouseButton1Click:Connect(function()
 				if opts.Callback then task.spawn(opts.Callback) end
@@ -325,13 +325,13 @@ function SpiderGUI:CreateWindow(opts)
 			criar("TextLabel", {
 				Size = UDim2.new(0.45, 0, 1, 0), Position = UDim2.new(0, 14, 0, 0),
 				BackgroundTransparency = 1, Text = opts.Name, TextColor3 = TEXTO,
-				Font = Enum.Font.GothamBold, TextSize = 14, TextWrapped = true,
+				Font = Enum.Font.ArimoBold, TextSize = 14, TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}, c)
 			local atual = criar("TextButton", {
 				Size = UDim2.new(0.5, -12, 0, 36), Position = UDim2.new(0.5, 0, 0.5, -18),
 				BackgroundColor3 = LATERAL, Text = "Escolher  v", TextColor3 = TEXTO,
-				Font = Enum.Font.Gotham, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd,
+				Font = Enum.Font.Arimo, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd,
 			}, c)
 			arredondar(atual, 8) borda(atual)
 			local lista = criar("ScrollingFrame", {
@@ -351,7 +351,7 @@ function SpiderGUI:CreateWindow(opts)
 					local item = criar("TextButton", {
 						Size = UDim2.new(1, -8, 0, 36), BackgroundTransparency = 1,
 						Text = "  " .. tostring(opcao), TextColor3 = TEXTO,
-						Font = Enum.Font.Gotham, TextSize = 13,
+						Font = Enum.Font.Arimo, TextSize = 13,
 						TextXAlignment = Enum.TextXAlignment.Left,
 						TextTruncate = Enum.TextTruncate.AtEnd,
 					}, lista)
