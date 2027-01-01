@@ -9,8 +9,7 @@ local function remote(nome) return Events:FindFirstChild(nome) end
 local estado = {pesca = false, rebirth = false, hatch = false}
 
 -- GUI: Rayfield normal (padrao da Ana em todos os scripts)
-getgenv().DISABLE_RAYFIELD_REQUESTS = true
-local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+local Rayfield = loadstring(game:HttpGet("https://raw.githubusercontent.com/joaolimaferreira058-beep/spider-hub/main/spider-gui.lua"))()
 local Window = Rayfield:CreateWindow({
 	Name = "SPIDER CLICKER v4",
 	LoadingTitle = "SPIDER CLICKER v4",

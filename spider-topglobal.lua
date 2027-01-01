@@ -121,8 +121,7 @@ local function analisar()
 end
 
 -- GUI Rayfield normal
-getgenv().DISABLE_RAYFIELD_REQUESTS = true
-local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+local Rayfield = loadstring(game:HttpGet("https://raw.githubusercontent.com/joaolimaferreira058-beep/spider-hub/main/spider-gui.lua"))()
 local Window = Rayfield:CreateWindow({
 	Name = "SPIDER TOP GLOBAL v2",
 	LoadingTitle = "SPIDER TOP GLOBAL",

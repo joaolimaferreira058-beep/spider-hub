@@ -28,8 +28,7 @@ end)
 local iniciarGravacao
 
 -- GUI: Rayfield normal (padrao da Ana em todos os scripts)
-getgenv().DISABLE_RAYFIELD_REQUESTS = true
-local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+local Rayfield = loadstring(game:HttpGet("https://raw.githubusercontent.com/joaolimaferreira058-beep/spider-hub/main/spider-gui.lua"))()
 local Window = Rayfield:CreateWindow({
 	Name = "SPIDER BRAINROT v3",
 	LoadingTitle = "SPIDER BRAINROT v3",
