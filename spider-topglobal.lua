@@ -1,4 +1,4 @@
--- SPIDER TOP GLOBAL v1
+-- SPIDER TOP GLOBAL v2
 -- Le leaderboard + suas stats no jogo, mede seu ritmo/hora e calcula
 -- quantas horas faltam pro top 100 ate o top 1, com nota de dificuldade.
 local Players = game:GetService("Players")
@@ -35,22 +35,25 @@ local function minhasStats()
 end
 
 local function valoresDoLeaderboard()
-	-- procura numeros grandes em telas de leaderboard/top/rank
+	-- procura numeros em telas E placas do mapa (leaderboard fisico)
 	local valores = {}
-	local pg = player:FindFirstChild("PlayerGui")
-	if not pg then return valores end
-	for _, obj in ipairs(pg:GetDescendants()) do
-		if obj:IsA("TextLabel") then
-			local caminho = obj:GetFullName():lower()
-			if caminho:find("leader") or caminho:find("top") or caminho:find("rank")
-				or caminho:find("global") then
-				for numero in tostring(obj.Text):gmatch("[%d%.]+[KMBTQ]?") do
-					local n = numeroDoTexto(numero)
-					if n and n > 100 then valores[n] = true end
+	local function varrer(raiz)
+		for _, obj in ipairs(raiz:GetDescendants()) do
+			if obj:IsA("TextLabel") then
+				local caminho = obj:GetFullName():lower()
+				if caminho:find("leader") or caminho:find("top") or caminho:find("rank")
+					or caminho:find("global") or caminho:find("board") then
+					for numero in tostring(obj.Text):gmatch("[%d%.]+[KMBTQ]?") do
+						local n = numeroDoTexto(numero)
+						if n and n > 100 then valores[n] = true end
+					end
 				end
 			end
 		end
 	end
+	local pg = player:FindFirstChild("PlayerGui")
+	if pg then varrer(pg) end
+	varrer(workspace)
 	local lista = {}
 	for n in pairs(valores) do table.insert(lista, n) end
 	table.sort(lista, function(a, b) return a > b end)
@@ -69,18 +72,19 @@ local function analisar()
 	local linhas = {"SPIDER TOP GLOBAL", "Jogo: " .. game.Name .. " | PlaceId " .. game.PlaceId, ""}
 	local stats = minhasStats()
 	local tops = valoresDoLeaderboard()
-	local horasSessao = math.max((tick() - inicio) / 3600, 1 / 3600)
+	local segundosSessao = tick() - inicio
+	local horasSessao = math.max(segundosSessao / 3600, 1 / 3600)
 	if #stats == 0 then
 		table.insert(linhas, "Nenhuma stat sua encontrada (sem leaderstats).")
 	end
 	for _, stat in ipairs(stats) do
 		local ganho = stat.valor - (statsInicio[stat.nome] or stat.valor)
-		local ritmoHora = ganho / horasSessao
+		local ritmoHora = segundosSessao >= 120 and (ganho / horasSessao) or 0
 		table.insert(linhas, "== " .. stat.nome .. ": voce tem " .. formatar(stat.valor))
 		if ritmoHora > 0 then
 			table.insert(linhas, "Seu ritmo nessa sessao: " .. formatar(ritmoHora) .. "/hora")
 		else
-			table.insert(linhas, "Ritmo: ainda nao mediu (joga uns minutos com o script aberto e analisa de novo)")
+			table.insert(linhas, string.format("Ritmo: medindo... (%ds de sessao, precisa de 2min pra conta valer)", math.floor(segundosSessao)))
 		end
 		-- metas: valores do leaderboard maiores que o seu
 		local metas = {}
@@ -89,7 +93,7 @@ local function analisar()
 		end
 		table.sort(metas)
 		if #metas == 0 then
-			table.insert(linhas, "Leaderboard nao lido nessa tela. Abre a tela do top global do jogo e analisa de novo.")
+			table.insert(linhas, "Leaderboard nao lido. Chega perto da placa do top global do mapa ou abre a tela dele e analisa de novo.")
 		else
 			local rotulos = {[1] = "menor valor do top lido", [#metas] = "TOP 1 (maior valor lido)"}
 			for i, meta in ipairs(metas) do
@@ -120,7 +124,7 @@ end
 getgenv().DISABLE_RAYFIELD_REQUESTS = true
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
 local Window = Rayfield:CreateWindow({
-	Name = "SPIDER TOP GLOBAL v1",
+	Name = "SPIDER TOP GLOBAL v2",
 	LoadingTitle = "SPIDER TOP GLOBAL",
 	LoadingSubtitle = "quantas horas pro top 1?",
 	ConfigurationSaving = {Enabled = false},
