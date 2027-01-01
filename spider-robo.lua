@@ -1,4 +1,4 @@
--- SPIDER ROBO v1 (universal)
+-- SPIDER ROBO v2 (universal)
 -- Robozinho com comandos prontos. Digite no chat do jogo: ajuda
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -6,15 +6,25 @@ local player = Players.LocalPlayer
 local estado = {voar = false, atravessar = false, esp = false}
 local velocidadeOriginal, puloOriginal = 16, 50
 
-local Rayfield = loadstring(game:HttpGet("https://raw.githubusercontent.com/joaolimaferreira058-beep/spider-hub/main/spider-gui.lua"))()
-local Window = Rayfield:CreateWindow({Name = "SPIDER ROBO v1", LoadingTitle = "SPIDER ROBO v1",
-	LoadingSubtitle = "digite ajuda no chat", ConfigurationSaving = {Enabled = false}, KeySystem = false})
-local Tab = Window:CreateTab("Main")
-local fala = Tab:CreateLabel("Oi, Ana. Digite 'ajuda' no chat do jogo.")
-local function dizer(t)
-	pcall(function() fala:Set(tostring(t)) end)
-	pcall(function() Rayfield:Notify({Title = "Robo", Content = tostring(t), Duration = 4}) end)
-end
+-- aviso proprio, sem a GUI dos scripts
+local gui = Instance.new("ScreenGui")
+gui.Name = "SpiderRoboAviso"
+gui.ResetOnSpawn = false
+local aviso = Instance.new("TextLabel")
+aviso.Size = UDim2.new(0, 260, 0, 34)
+aviso.Position = UDim2.new(0.5, -130, 0, 8)
+aviso.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+aviso.BackgroundTransparency = 0.25
+aviso.TextColor3 = Color3.fromRGB(255, 255, 255)
+aviso.Font = Enum.Font.Arimo
+aviso.TextSize = 13
+aviso.TextWrapped = true
+aviso.Text = "Robo: digite ajuda no chat"
+aviso.Parent = gui
+local canto = Instance.new("UICorner") canto.CornerRadius = UDim.new(0, 8) canto.Parent = aviso
+gui.Parent = player:WaitForChild("PlayerGui")
+local function dizer(t) aviso.Text = tostring(t) end
+
 local function humanoid()
 	local c = player.Character
 	return c and c:FindFirstChildOfClass("Humanoid")
@@ -79,16 +89,6 @@ local function comando(texto)
 end
 
 player.Chatted:Connect(comando)
-
-Tab:CreateSection("Rapido")
-Tab:CreateButton({Name = "AJUDA (comandos)", Callback = function() dizer(respostas.ajuda) end})
-Tab:CreateButton({Name = "VOLTAR AO NORMAL", Callback = normal})
-Tab:CreateToggle({Name = "VOAR", CurrentValue = false, Flag = "voar",
-	Callback = function(v) estado.voar = v end})
-Tab:CreateToggle({Name = "ATRAVESSAR PAREDE", CurrentValue = false, Flag = "atravessar",
-	Callback = function(v) estado.atravessar = v end})
-Tab:CreateToggle({Name = "ESP JOGADORES", CurrentValue = false, Flag = "esp",
-	Callback = function(v) estado.esp = v if not v then normal() end end})
 
 RunService.RenderStepped:Connect(function()
 	local r, h = raiz(), humanoid()
