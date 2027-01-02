@@ -1,4 +1,4 @@
--- Spider IA v2: chat com IA gratuita via API (Pollinations, sem chave)
+-- Spider IA v3: chat com IA gratuita via API (Pollinations, sem chave)
 -- Responde tudo, cria efeitos/animacoes/scripts em Lua e executa no jogo.
 -- GUI adaptada pro celular, com animacao de entrada e botao de copiar.
 local Players = game:GetService("Players")
@@ -48,7 +48,7 @@ local titulo = Instance.new("TextLabel")
 titulo.Size = UDim2.new(1, -50, 0, 38)
 titulo.Position = UDim2.fromOffset(14, 0)
 titulo.BackgroundTransparency = 1
-titulo.Text = "Spider IA v2"
+titulo.Text = "Spider IA v3"
 titulo.Font = Enum.Font.ArimoBold
 titulo.TextSize = 18
 titulo.TextColor3 = Color3.fromRGB(255, 70, 70)
@@ -160,7 +160,7 @@ local ultimaResposta = ""
 local ultimoCodigo = nil
 
 local function pedirIA(pergunta)
-	local sistema = "Voce e uma assistente poderosa dentro de um jogo Roblox, executando num executor no celular. Responda em portugues brasileiro, direto. Voce responde qualquer pergunta e sabe criar TUDO em Lua/Luau: efeitos visuais, particulas, animacoes, GUIs, sons, teleporte, velocidade, voo, ESP, scripts completos. Quando o usuario pedir pra criar/fazer/colocar algo no jogo, responda com uma frase curta e depois o codigo Lua completo e executavel dentro de um bloco ```lua ... ```. O codigo roda no cliente, deve ser completo, sem placeholders, usar game:GetService, e efeitos devem se limpar sozinhos ou ter como parar. Para perguntas normais, responda em no maximo 4 frases, sem codigo."
+	local sistema = "Voce e uma assistente poderosa dentro de um jogo Roblox, executando num executor no CELULAR. Responda em portugues brasileiro, direto. Voce responde qualquer pergunta e sabe criar TUDO em Lua/Luau: efeitos, particulas, animacoes, GUIs, sons, scripts completos. Quando pedirem pra criar/fazer/colocar algo no jogo: uma frase curta + codigo Lua completo executavel em bloco ```lua ... ```, sem placeholders, usando game:GetService. REGRAS DE DESIGN OBRIGATORIAS em toda GUI: adaptada ao celular (largura maxima 92% da tela usando workspace.CurrentCamera.ViewportSize, nunca janela gigante), cantos arredondados UICorner, fundo escuro Color3.fromRGB(15,15,18), detalhe vermelho Color3.fromRGB(200,40,40), fonte Enum.Font.Arimo e ArimoBold, animacao de entrada com TweenService e UIScale de 0.7 pra 1 com EasingStyle.Back, botoes grandes de tocar (minimo 40px de altura), botao X pra fechar. PROIBIDO usar propriedades que nao existem: TextScaling (o certo e TextScaled), Draggable em ScreenGui, FontSize, BorderColor em TextLabel sem BorderSizePixel. Antes de responder, revise seu codigo linha por linha: toda propriedade existe de verdade no Roblox? todo servico foi pego com GetService? toda variavel foi declarada? Se algo estiver errado, corrija antes de mandar. Efeitos devem se limpar sozinhos ou ter como parar. Pergunta normal: maximo 4 frases, sem codigo."
 	local prompt = sistema .. "\n"
 	for _, troca in ipairs(conversa) do
 		prompt = prompt .. "Usuario: " .. troca[1] .. "\nIA: " .. troca[2] .. "\n"
@@ -181,6 +181,21 @@ local function pedirIA(pergunta)
 	return resposta
 end
 
+local function extrairCodigo(texto)
+	return texto:match("```lua%s*(.-)```") or texto:match("```%s*(.-)```")
+end
+
+local function corrigirCodigo(codigo, erro)
+	local pedido = "Este codigo Lua de Roblox deu erro: " .. tostring(erro) .. "\nCorrija o codigo inteiro, revise cada propriedade (so use propriedades que existem de verdade; TextScaling nao existe, o certo e TextScaled) e responda SO com o codigo corrigido em bloco ```lua ... ```, sem explicacao.\n```lua\n" .. codigo .. "\n```"
+	local resposta = pedirIA(pedido)
+	if not resposta then
+		task.wait(12)
+		resposta = pedirIA(pedido)
+	end
+	if resposta then return extrairCodigo(resposta) end
+	return nil
+end
+
 local function mandar()
 	if ocupado then return end
 	local pergunta = caixa.Text
@@ -198,9 +213,22 @@ local function mandar()
 		if resposta then
 			pensando.Text = "IA: " .. resposta
 			ultimaResposta = resposta
-			ultimoCodigo = resposta:match("```lua%s*(.-)```") or resposta:match("```%s*(.-)```")
+			ultimoCodigo = extrairCodigo(resposta)
 			if ultimoCodigo then
-				bolha("Codigo pronto: toca em Executar pra rodar no jogo, ou Copiar pra copiar.", Color3.fromRGB(120, 255, 160))
+				for tentativa = 1, 2 do
+					local fn, erroSintaxe = loadstring(ultimoCodigo)
+					if fn then break end
+					bolha("Achei erro no codigo, corrigindo sozinha (" .. tentativa .. "/2)...", Color3.fromRGB(255, 220, 120))
+					local corrigido = corrigirCodigo(ultimoCodigo, erroSintaxe)
+					if not corrigido then break end
+					ultimoCodigo = corrigido
+				end
+				local fnFinal = loadstring(ultimoCodigo)
+				if fnFinal then
+					bolha("Codigo testado e pronto: toca em Executar pra rodar no jogo, ou Copiar pra copiar.", Color3.fromRGB(120, 255, 160))
+				else
+					bolha("Codigo ainda com erro mesmo corrigindo. Pede de novo de outro jeito.", Color3.fromRGB(255, 180, 120))
+				end
 			end
 			table.insert(conversa, { pergunta, resposta })
 			if #conversa > 6 then table.remove(conversa, 1) end
@@ -235,17 +263,32 @@ btnExecutar.MouseButton1Click:Connect(function()
 		bolha("Nenhum codigo ainda. Pede pra IA criar um efeito ou script primeiro.", Color3.fromRGB(255, 180, 120))
 		return
 	end
-	local fn, erro = loadstring(ultimoCodigo)
-	if not fn then
-		bolha("Codigo com erro: " .. tostring(erro), Color3.fromRGB(255, 120, 120))
-		return
-	end
-	local ok, erro2 = pcall(fn)
-	if ok then
-		bolha("Executado!", Color3.fromRGB(120, 255, 160))
-	else
-		bolha("Erro ao executar: " .. tostring(erro2), Color3.fromRGB(255, 120, 120))
-	end
+	task.spawn(function()
+		for tentativa = 1, 3 do
+			local fn, erro = loadstring(ultimoCodigo)
+			local ok, erro2
+			if fn then
+				ok, erro2 = pcall(fn)
+			else
+				ok, erro2 = false, erro
+			end
+			if ok then
+				bolha("Executado!", Color3.fromRGB(120, 255, 160))
+				return
+			end
+			if tentativa == 3 then
+				bolha("Erro mesmo corrigindo: " .. tostring(erro2), Color3.fromRGB(255, 120, 120))
+				return
+			end
+			bolha("Deu erro (" .. tostring(erro2) .. "). Corrigindo sozinha (" .. tentativa .. "/2)...", Color3.fromRGB(255, 220, 120))
+			local corrigido = corrigirCodigo(ultimoCodigo, erro2)
+			if not corrigido then
+				bolha("Nao consegui corrigir (limite da API). Tenta de novo.", Color3.fromRGB(255, 180, 120))
+				return
+			end
+			ultimoCodigo = corrigido
+		end
+	end)
 end)
 
 btnLimpar.MouseButton1Click:Connect(function()
