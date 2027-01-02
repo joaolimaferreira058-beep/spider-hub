@@ -1,4 +1,4 @@
--- Spider IA v4: chat com IA gratuita via API (Pollinations, sem chave)
+-- Spider IA v5: chat com IA gratuita via API (Pollinations, sem chave)
 -- Responde tudo, cria efeitos/animacoes/scripts em Lua e executa no jogo.
 -- GUI adaptada pro celular, com animacao de entrada e botao de copiar.
 local Players = game:GetService("Players")
@@ -48,7 +48,7 @@ local titulo = Instance.new("TextLabel")
 titulo.Size = UDim2.new(1, -50, 0, 38)
 titulo.Position = UDim2.fromOffset(14, 0)
 titulo.BackgroundTransparency = 1
-titulo.Text = "Spider IA v4"
+titulo.Text = "Spider IA v5"
 titulo.Font = Enum.Font.ArimoBold
 titulo.TextSize = 18
 titulo.TextColor3 = Color3.fromRGB(255, 70, 70)
@@ -68,6 +68,27 @@ fechar.MouseButton1Click:Connect(function()
 	TweenService:Create(escala, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.7 }):Play()
 	task.wait(0.2)
 	gui:Destroy()
+end)
+
+local minimizar = Instance.new("TextButton")
+minimizar.Size = UDim2.fromOffset(36, 36)
+minimizar.Position = UDim2.new(1, -78, 0, 2)
+minimizar.BackgroundTransparency = 1
+minimizar.Text = "-"
+minimizar.Font = Enum.Font.ArimoBold
+minimizar.TextSize = 22
+minimizar.TextColor3 = Color3.fromRGB(200, 200, 200)
+minimizar.Parent = frame
+local minimizado = false
+minimizar.MouseButton1Click:Connect(function()
+	minimizado = not minimizado
+	minimizar.Text = minimizado and "+" or "-"
+	for _, elemento in ipairs(frame:GetChildren()) do
+		if elemento ~= titulo and elemento ~= fechar and elemento ~= minimizar and elemento:IsA("GuiObject") then
+			elemento.Visible = not minimizado
+		end
+	end
+	frame.Size = minimizado and UDim2.fromOffset(largura, 42) or UDim2.fromOffset(largura, altura)
 end)
 
 local historico = Instance.new("ScrollingFrame")
@@ -168,30 +189,36 @@ local function pedirIA(pergunta)
 	prompt = prompt .. "Usuario: " .. pergunta .. "\nIA:"
 	local url = "https://text.pollinations.ai/" .. HttpService:UrlEncode(prompt)
 	local req = (syn and syn.request) or request or http_request or (http and http.request)
-	local ok, resposta = pcall(function()
-		if req then
-			local r = req({ Url = url, Method = "GET" })
-			return r.Body
-		else
-			return game:HttpGet(url)
+	-- API gratuita: 1 pedido por vez, intervalo minimo entre pedidos.
+	-- Teste real 2027-01-01: 404 intermitente, resposta veio na retentativa.
+	for tentativa = 1, 3 do
+		if tentativa > 1 then task.wait(15 * (tentativa - 1)) end
+		local ok, resposta = pcall(function()
+			if req then
+				local r = req({ Url = url, Method = "GET" })
+				if r.StatusCode and r.StatusCode ~= 200 then return nil end
+				return r.Body
+			else
+				return game:HttpGet(url)
+			end
+		end)
+		if ok and resposta and resposta ~= "" and resposta:sub(1, 1) ~= "{"
+			and not resposta:lower():find("payment required", 1, true)
+			and not resposta:lower():find("too many requests", 1, true) then
+			return resposta
 		end
-	end)
-	if not ok or not resposta or resposta == "" then return nil end
-	if resposta:sub(1, 1) == "{" then return nil end
-	return resposta
+	end
+	return nil
 end
 
 local function extrairCodigo(texto)
 	return texto:match("```lua%s*(.-)```") or texto:match("```%s*(.-)```")
+		or texto:match("```lua%s*(.+)$") or texto:match("```%s*(.+)$")
 end
 
 local function corrigirCodigo(codigo, erro)
 	local pedido = "Este codigo Lua de Roblox deu erro: " .. tostring(erro) .. "\nCorrija o codigo inteiro, revise cada propriedade (so use propriedades que existem de verdade; TextScaling nao existe, o certo e TextScaled) e responda SO com o codigo corrigido em bloco ```lua ... ```, sem explicacao.\n```lua\n" .. codigo .. "\n```"
 	local resposta = pedirIA(pedido)
-	if not resposta then
-		task.wait(12)
-		resposta = pedirIA(pedido)
-	end
 	if resposta then return extrairCodigo(resposta) end
 	return nil
 end
@@ -203,13 +230,9 @@ local function mandar()
 	caixa.Text = ""
 	ocupado = true
 	bolha("Voce: " .. pergunta, Color3.fromRGB(160, 200, 255))
-	local pensando = bolha("IA pensando...", Color3.fromRGB(150, 150, 150))
+	local pensando = bolha("IA pensando... (gratis tem limite, pode demorar ate 1 min)", Color3.fromRGB(150, 150, 150))
 	task.spawn(function()
 		local resposta = pedirIA(pergunta)
-		if not resposta then
-			task.wait(12)
-			resposta = pedirIA(pergunta)
-		end
 		if resposta then
 			pensando.Text = "IA: " .. resposta
 			ultimaResposta = resposta
@@ -230,8 +253,9 @@ local function mandar()
 					bolha("Codigo ainda com erro mesmo corrigindo. Pede de novo de outro jeito.", Color3.fromRGB(255, 180, 120))
 				end
 			end
-			table.insert(conversa, { pergunta, resposta })
-			if #conversa > 6 then table.remove(conversa, 1) end
+			local resumo = resposta:gsub("```.-```", "[codigo enviado]"):sub(1, 400)
+			table.insert(conversa, { pergunta, resumo })
+			if #conversa > 4 then table.remove(conversa, 1) end
 		else
 			pensando.Text = "IA: nao respondeu (limite da API gratuita). Espera um pouco e tenta de novo."
 		end
